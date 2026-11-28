@@ -11,8 +11,8 @@ from enhance import process
 OUT = Path(tempfile.gettempdir()) / "voice-cleaner"
 OUT.mkdir(exist_ok=True)
 
-MUSIC = {"No music": None, "Remove music": "remove", "Keep music, clean only the voice": "keep"}
-MODES = {"Standard — fast noise removal": "standard", "Studio — rebuilds the voice (slower)": "studio"}
+MUSIC = {"No music": None, "Remove music": "remove", "Keep music": "keep"}
+MODES = {"Standard — fast": "standard", "Studio — rebuilds voice": "studio"}
 MIXED = "Auto — mixed speech & music"
 # Auto modes use enhance.DEFAULTS plus these (enhance units). Mixed also turns on Keep music + leveling in the UI.
 AUTO = {"Auto": {}, MIXED: dict(compress=0.2)}  # light compression glues speech, music and songs together
@@ -34,26 +34,51 @@ def manual_opts(v):
                 level=v["level_amt"] / 100, nfe=int(v["nfe"]), lambd=v["lambd"] / 100, tau=v["tau"] / 100)
 
 
+ICON = Path(__file__).parent / "assets" / "icon.png"
+THEME = gr.themes.Base(
+    primary_hue="violet", secondary_hue="blue", neutral_hue="slate", radius_size="lg",
+    font=["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],  # system fonts: works offline
+).set(
+    body_background_fill="#f5f6fb", body_background_fill_dark="#0b0d14",
+    block_background_fill="#ffffff", block_background_fill_dark="#141824",
+    block_border_width="0px", block_shadow="none", block_label_text_weight="600",
+    button_primary_background_fill="linear-gradient(135deg, #7c3aed, #2563eb)",
+    button_primary_background_fill_hover="linear-gradient(135deg, #6d28d9, #1d4ed8)",
+    button_primary_text_color="#ffffff", button_large_radius="14px",
+)
+CSS = (Path(__file__).parent / "assets" / "style.css").read_text()
+HEAD = ('<meta name="theme-color" content="#6d28d9">'
+        '<meta name="mobile-web-app-capable" content="yes">'
+        '<link rel="apple-touch-icon" href="/pwa_icon/192">')
+step = lambda n, title, sub="": gr.HTML(f'<div class="step"><span class="num">{n}</span><div><b>{title}</b>'
+                                       f'{f"<small>{sub}</small>" if sub else ""}</div></div>')
+
 with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
-    gr.Markdown("# 🎙️ Voice Cleaner\nRemove background noise, hum, hiss and music from speech in audio or video files. "
-                "Everything runs on this computer.")
-    with gr.Row():
-        with gr.Column():
-            files = gr.File(label="Drop audio or video files", file_count="multiple",
-                            file_types=["audio", "video"])
+    toggle_help = "() => document.querySelector('.helpsheet').classList.toggle('open')"  # pure client-side, no server round trip
+    with gr.Row(elem_classes="appbar", equal_height=True):
+        gr.HTML('<div class="brand"><img src="/pwa_icon/192" alt=""><div><h1>Voice Cleaner</h1>'
+                '<p>Studio-quality speech from any recording</p></div>'
+                '<span class="pill">● On-device · Private</span></div>')
+        gr.Button("?", elem_id="help-btn", min_width=0, scale=0).click(None, js=toggle_help)
+    with gr.Column(elem_classes="helpsheet"):  # hidden until ? is tapped (CSS)
+        gr.Button("✕  Close guide", elem_id="help-close", size="sm").click(None, js=toggle_help)
+        gr.Markdown((Path(__file__).parent / "USER_GUIDE.md").read_text(), elem_classes="guide")
+    with gr.Row(elem_id="main", equal_height=False):
+        with gr.Column(scale=6, min_width=320, elem_classes="card"):
+            step(1, "Add files", "Audio or video. Several at once is fine.")
+            files = gr.File(label="Audio or video files", file_count="multiple", file_types=["audio", "video"],
+                            show_label=False, height=150)
+            step(2, "How to clean")
             mode = gr.Radio(list(MODES), value=list(MODES)[0], label="Mode",
-                            info="Studio fixes echo and muffled or thin voices too.")
+                            info="Standard removes noise fast. Studio also fixes echo and muffled or thin voices, but is slower.")
             music = gr.Radio(list(MUSIC), value="No music", label="Music and songs",
-                             info="For files with music: remove it, or keep it and clean only the voice. "
-                                  "Speech-only files: leave on No music (faster).")
+                             info="Keep music cleans only the voice and leaves music and singing as they are. Speech-only files: No music (faster).")
             even = gr.Checkbox(value=False, label="Even out speech and music levels",
-                               info="Turns quiet talking up and loud songs down so everything plays at a similar volume")
-            tuning = gr.Radio([*AUTO, *PRESETS, "Manual"], value="Auto", label="Tuning",
-                              info="Auto uses recommended settings. 'Auto — mixed' is for files with talking, music "
-                                   "and songs: it keeps the music, leaves singing untouched and evens out levels. "
-                                   "A preset fills in the settings for that use, and you can still adjust them. "
-                                   "Manual lets you set everything yourself.")
-            with gr.Group(visible=False) as panel:
+                               info="Turns quiet talking up and loud songs down")
+            step(3, "Tuning", "Auto suits most files. Presets and Manual open the settings.")
+            tuning = gr.Radio([*AUTO, *PRESETS, "Manual"], value="Auto", show_label=False, container=False,
+                              elem_classes="chips")
+            with gr.Group(visible=False, elem_classes="panel") as panel:
                 c = {}  # every manual control, keyed by name
                 with gr.Accordion("Noise", open=True):
                     c["strength"] = gr.Slider(0, 100, 100, step=5, label="Noise reduction (%)",
@@ -86,10 +111,11 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                     c["lambd"] = gr.Slider(0, 100, 90, step=5, label="Denoise before rebuilding (%)", interactive=False)
                     c["tau"] = gr.Slider(0, 100, 50, step=5, label="Variation (%)", interactive=False,
                                          info="Lower stays closer to the original voice")
-            go = gr.Button("Enhance", variant="primary", size="lg")
-        with gr.Column():
-            before = gr.Audio(label="Before (first file)", interactive=False)
-            after = gr.Audio(label="After (first file)", interactive=False)
+            go = gr.Button("✨ Enhance", variant="primary", size="lg", elem_id="go")
+        with gr.Column(scale=5, min_width=320, elem_classes=["card", "results"]):
+            step("✓", "Result", "Compare, then download. Players show the first file.")
+            before = gr.Audio(label="Before", interactive=False)
+            after = gr.Audio(label="After", interactive=False)
             downloads = gr.File(label="Download cleaned files", file_count="multiple")
 
     def run(v, progress=gr.Progress()):
@@ -121,7 +147,7 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
         p = {**base, **PRESETS[t]} if t in PRESETS else {}
         mixed = t == MIXED
         return ([gr.update(visible=t not in AUTO),
-                 gr.update(value="Keep music, clean only the voice") if mixed else gr.update(),
+                 gr.update(value="Keep music") if mixed else gr.update(),
                  gr.update(value=True) if mixed else gr.update()]
                 + [gr.update(value=p[k]) if p else gr.update() for k in c])
 
@@ -132,5 +158,40 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
     c["normalize"].change(lambda n: gr.update(interactive=n), c["normalize"], c["loudness"])
     go.click(run, {files, mode, music, even, tuning, *c.values()}, [before, after, downloads])
 
+MANIFEST = dict(name="Voice Cleaner", short_name="Voice Cleaner", start_url="/", scope="/", display="standalone",
+                description="Offline speech enhancer", theme_color="#6d28d9", background_color="#0b0d14",
+                icons=[dict(src="/pwa_icon/192", sizes="192x192", type="image/png", purpose="any"),
+                       dict(src="/pwa_icon/512", sizes="512x512", type="image/png", purpose="any"),
+                       dict(src="/pwa_icon/512", sizes="512x512", type="image/png", purpose="maskable")])
+# Service worker: never caches the app (it's local and always fresh); only shows a help page when the server is off.
+SW = """const OFF = '/offline';
+self.addEventListener('install', e => e.waitUntil(caches.open('vc').then(c => c.add(OFF)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => caches.match(OFF)));
+});"""
+OFFLINE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Voice Cleaner</title>
+<body style="font:16px system-ui;background:#0b0d14;color:#e2e8f0;display:grid;place-items:center;min-height:90vh;
+text-align:center;padding:24px"><div><h2>Voice Cleaner isn't running</h2><p style="opacity:.7">Start it first: open
+Termux and run <code>vc</code> (or double-click start.command on a Mac), then reload.</p>
+<button onclick="location.reload()" style="margin-top:12px;padding:12px 24px;border:0;border-radius:12px;color:#fff;
+font-weight:700;background:linear-gradient(135deg,#7c3aed,#2563eb)">Reload</button></div>"""
+
 if __name__ == "__main__":
-    ui.queue().launch(server_name="127.0.0.1", inbrowser=True, allowed_paths=[str(OUT)])
+    import threading, webbrowser
+    import uvicorn
+    from fastapi import FastAPI
+    from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+    web = FastAPI()  # PWA routes registered before the Gradio mount, so they win over Gradio's own manifest
+    web.get("/manifest.json")(lambda: JSONResponse(MANIFEST, media_type="application/manifest+json"))
+    web.get("/sw.js")(lambda: Response(SW, media_type="text/javascript", headers={"Cache-Control": "no-cache"}))
+    web.get("/offline")(lambda: HTMLResponse(OFFLINE))
+    host, port = os.environ.get("VC_HOST", "127.0.0.1"), int(os.environ.get("VC_PORT", 7860))
+    web = gr.mount_gradio_app(web, ui.queue(), "/", allowed_paths=[str(OUT)], theme=THEME, css=CSS, head=HEAD,
+                              js="() => { navigator.serviceWorker && navigator.serviceWorker.register('/sw.js') }",
+                              pwa=True, favicon_path=str(ICON), footer_links=[])
+    if not os.environ.get("VC_NO_BROWSER"):
+        threading.Timer(2, webbrowser.open, [f"http://127.0.0.1:{port}"]).start()
+    print(f"Voice Cleaner running at http://127.0.0.1:{port}")
+    uvicorn.run(web, host=host, port=port, log_level="warning")

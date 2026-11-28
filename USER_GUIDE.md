@@ -2,16 +2,44 @@
 
 ## 1. Starting the app
 
-Double‑click **`start.command`**. A Terminal window opens and the app appears in your browser at **http://127.0.0.1:7860**.
+**Mac:** double‑click **`start.command`**. A Terminal window opens and the app appears in your browser at **http://127.0.0.1:7860**. Keep that window open while you use the app, and close it to quit.
 
-- Keep the Terminal window open while you use the app.
-- To quit, close that Terminal window.
+**Android:** open Termux and type `vc`. Chrome opens the app. First‑time setup is in section 2.
 
-## 2. Cleaning a file in four steps
+Tap **?** in the top bar at any time to open this guide.
 
-1. **Drop files** into the "Drop audio or video files" box. You can add several at once, and they're processed one after another.
+### Install it as an app
+
+- **Android (Chrome):** with the app open, tap **⋮ → Add to home screen → Install**. Voice Cleaner gets its own icon and opens full screen, without the browser bar.
+- **Mac or PC (Chrome or Edge):** click the install icon at the right of the address bar.
+
+The installed app still needs the server running: on Android, run `vc` in Termux first. If you open it while the server is off, it shows a reminder with a **Reload** button.
+
+## 2. Setting it up on Android
+
+Voice Cleaner runs entirely on the phone inside **Termux**, a Linux terminal app.
+
+1. Install **Termux** from [F‑Droid](https://f-droid.org/packages/com.termux/) or its [GitHub releases](https://github.com/termux/termux-app/releases). The Play Store version is outdated.
+2. In Termux, copy and run these one at a time:
+   ```bash
+   pkg install -y git git-lfs
+   ```
+   ```bash
+   git clone https://github.com/jabez4jc/voice-cleaner.git
+   ```
+   ```bash
+   bash voice-cleaner/install-android.sh
+   ```
+   The first install compiles a few packages on the phone. It takes **20–40 minutes**, so keep the phone plugged in with the screen on.
+3. Start the app with `vc`. To reach your files, run `termux-setup-storage` once and allow access. Then use the upload box, which opens Android's file picker.
+
+On a phone, start with **Standard** mode. Phones have no GPU support here, so everything runs on the processor: expect it to be much slower than on a computer, and **Studio** slowest of all, so try a short clip first. `vc` keeps the phone awake while it works.
+
+## 3. Cleaning a file in four steps
+
+1. **Add files** in step 1: drop them in, or tap the box to pick them. You can add several at once, and they're processed one after another.
 2. Pick a **Mode**, a **Music and songs** option and a **Tuning**. The table below covers the common cases.
-3. Click **Enhance**.
+3. Tap **✨ Enhance**. On a phone it stays at the bottom of the screen as you scroll.
 4. Compare the result with the **Before** and **After** players. The players show the first file of the batch. Then download from **Download cleaned files**.
 
 | Your file | Mode | Music and songs | Even out | Tuning |
@@ -24,22 +52,22 @@ Double‑click **`start.command`**. A Terminal window opens and the app appears 
 
 Video files come back as video. The picture isn't re‑encoded, so quality and sync are identical. Audio files come back as WAV.
 
-## 3. Mode
+## 4. Mode
 
 | Mode | What it does | Speed |
 |---|---|---|
-| **Standard — fast noise removal** | Removes noise, hum, hiss, wind, traffic and keyboard sounds while keeping the real voice. Natural results on most recordings. | About 10× faster than real time |
-| **Studio — rebuilds the voice** | Generative: removes noise, then regenerates the voice with studio clarity. Fixes echo and muffled or thin mics. It can slightly change the voice's character. | About 1.5× the audio length |
+| **Standard — fast** | Removes noise, hum, hiss, wind, traffic and keyboard sounds while keeping the real voice. Natural results on most recordings. | About 10× faster than real time |
+| **Studio — rebuilds voice** | Generative: removes noise, then regenerates the voice with studio clarity. Fixes echo and muffled or thin mics. It can slightly change the voice's character. | About 1.5× the audio length |
 
 Try Standard first. Use Studio when the voice itself sounds bad, not just the background.
 
-## 4. Music and songs
+## 5. Music and songs
 
 | Option | Use it when |
 |---|---|
 | **No music** | The file is speech only. This is the fastest option. |
 | **Remove music** | You want only the voice: music, songs and backing tracks are removed. |
-| **Keep music, clean only the voice** | The file mixes speech with music or songs and you want to keep them. |
+| **Keep music** | The file mixes speech with music or songs and you want to keep them. |
 
 In **Keep music** mode:
 
@@ -47,7 +75,7 @@ In **Keep music** mode:
 - **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
 - **Noise isn't allowed back in through the music track.** Something only counts as music if it lasts and has musical pitch. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
 
-## 5. Even out speech and music levels
+## 6. Even out speech and music levels
 
 Tick this when the talking is much quieter than the songs, which is common when one camera records both. Quiet talking is raised and loud songs are lowered so everything plays at a similar volume.
 
@@ -56,7 +84,7 @@ Tick this when the talking is much quieter than the songs, which is common when 
 
 In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goes halfway.
 
-## 6. Tuning
+## 7. Tuning
 
 | Tuning | What it does |
 |---|---|
@@ -69,7 +97,7 @@ In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goe
 
 Choosing a preset opens the settings panel already filled in, and you can still change anything. Choosing a preset again resets the panel to that preset.
 
-## 7. Manual controls
+## 8. Manual controls
 
 ### Noise
 | Control | Range | Default | Notes |
@@ -105,7 +133,7 @@ These controls are active only in Studio mode.
 | Denoise before rebuilding | 0–100 % | 90 | Lower it for clean but muffled recordings. |
 | Variation | 0–100 % | 50 | Lower stays closer to the original voice. |
 
-## 8. Tips
+## 9. Tips
 
 - **Voice sounds robotic or watery:** lower Noise reduction to 70–80% or set Max noise reduction to 25 dB.
 - **Too much bass or boom:** raise Rumble cut to 100–120 Hz or lower Warmth.
@@ -114,7 +142,7 @@ These controls are active only in Studio mode.
 - **Music too loud under talking (Keep music):** Music level 60–80%.
 - **Long files:** a 10‑minute 1080p video in mixed mode takes about 1.5–2 minutes on an Apple Silicon Mac. Memory use stays flat on hour‑long files.
 
-## 9. Command line
+## 10. Command line
 
 ```bash
 .venv/bin/python enhance.py "my video.mp4" ./out standard
@@ -122,7 +150,7 @@ These controls are active only in Studio mode.
 
 The command line uses Auto settings with No music. For other settings, use the app.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -130,9 +158,13 @@ The command line uses Auto settings with No music. For other settings, use the a
 | macOS says `start.command` can't be opened | Right‑click it and choose **Open** once. |
 | Models are tiny text files / "invalid load key" | Git LFS wasn't installed when you cloned. Run `git lfs install` and then `git lfs pull` in the folder. |
 | Browser doesn't open | Go to http://127.0.0.1:7860 yourself. |
+| Android: no "Install" option in Chrome | Open the app at http://127.0.0.1:7860 exactly. Chrome only installs apps from `localhost`/`127.0.0.1` or an HTTPS address. |
+| Android: the installed app says "isn't running" | Open Termux, run `vc`, then tap **Reload**. |
+| Android: processing stops when the screen turns off | Keep Termux in the notification shade. `vc` holds a wake lock; also exclude Termux from battery optimization in Android settings. |
+| Android: install script fails while compiling | Run `pkg upgrade` and then run the script again. It picks up where it stopped. |
 | A file shows a warning and is skipped | It has no audio track or is damaged. The other files in the batch still run. |
 
-## 11. Known limits
+## 12. Known limits
 
 - A click that lands exactly on a word in a speech section isn't repaired.
 - Handling noise during a song stays in, though the music mostly covers it.

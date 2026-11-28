@@ -1,0 +1,68 @@
+/* Voice Cleaner: app-like layout on top of Gradio. Phone first; wider screens get two columns. */
+.gradio-container { max-width: 1180px !important; margin: 0 auto !important; padding: 0 !important; }
+.gradio-container .main { padding: 16px 20px !important; }
+footer { display: none !important; }
+
+.appbar { align-items: center !important; padding: 2px 0 12px; gap: 10px !important; flex-wrap: nowrap !important; }
+.appbar > div { min-width: 0 !important; }
+.brand { display: flex; align-items: center; gap: 12px; width: 100%; }
+.appbar img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 6px 18px rgba(109, 40, 217, .35); }
+.appbar h1 { font-size: 1.25rem; font-weight: 750; margin: 0; letter-spacing: -.01em; }
+.appbar p { margin: 0; font-size: .85rem; opacity: .65; }
+.appbar .pill { margin-left: auto; font-size: .75rem; font-weight: 600; color: #16a34a; white-space: nowrap;
+  background: rgba(22, 163, 74, .1); padding: 6px 10px; border-radius: 999px; }
+
+#main { gap: 16px; align-items: flex-start; }
+.card { background: var(--block-background-fill); border-radius: 20px !important; padding: 18px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 28px rgba(15, 23, 42, .06); gap: 14px !important; }
+.dark .card { box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+
+.step { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.step .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: .85rem; color: #fff; background: linear-gradient(135deg, #7c3aed, #2563eb); }
+.step b { display: block; font-size: 1rem; }
+.step small { display: block; opacity: .6; font-size: .8rem; }
+
+/* radio groups as tappable pills */
+.card fieldset label, .chips label { border-radius: 999px !important; padding: 9px 14px !important;
+  border: 1px solid var(--border-color-primary) !important; min-height: 40px; transition: all .15s; }
+.card fieldset label:not(.selected), .chips label:not(.selected) { background: transparent !important; }
+.card fieldset label.selected, .chips label.selected { border-color: #7c3aed !important;
+  background: rgba(124, 58, 237, .1) !important; color: #6d28d9; font-weight: 600; }
+.dark .card fieldset label.selected, .dark .chips label.selected { color: #c4b5fd; }
+.card fieldset label input[type=radio] { display: none; }
+
+.panel { border-radius: 14px !important; overflow: hidden; }
+/* drop zone: dashed, tinted, obviously tappable */
+.card .upload-container { border: 2px dashed rgba(124, 58, 237, .35); border-radius: 16px;
+  background: rgba(124, 58, 237, .04); }
+#go { min-height: 54px; font-size: 1.05rem; font-weight: 700; box-shadow: 0 10px 24px rgba(109, 40, 217, .3); }
+
+@media (min-width: 900px) {   /* desktop/tablet landscape: results stay in view while you scroll settings */
+  .results { position: sticky; top: 16px; }
+  .gradio-container .main { padding: 28px !important; }
+}
+@media (max-width: 899px) {   /* phone/tablet portrait: one column, Enhance always reachable */
+  #main { flex-direction: column; }
+  #main > .card { width: 100%; min-width: 0 !important; padding: 14px !important; border-radius: 18px !important; }
+  .gradio-container .main { padding: 10px !important; }
+  /* drop zone: dashed, tinted, obviously tappable */
+.card .upload-container { border: 2px dashed rgba(124, 58, 237, .35); border-radius: 16px;
+  background: rgba(124, 58, 237, .04); }
+#go { position: sticky; bottom: 10px; z-index: 10; }
+  .appbar .pill { display: none; }
+}
+
+
+/* ? button and help sheet */
+#help-btn { width: 40px; height: 40px; min-width: 40px !important; border-radius: 50% !important; padding: 0 !important;
+  font-weight: 800; font-size: 1.1rem; flex: none !important; }
+.helpsheet { display: none !important; }
+.helpsheet.open { display: flex !important; position: fixed; inset: 0; z-index: 1000; overflow-y: auto;
+  background: var(--body-background-fill); padding: 16px max(16px, calc(50% - 440px)) 48px; }
+#help-close { position: sticky; top: 0; z-index: 1; align-self: flex-end; width: auto !important; border-radius: 999px !important; }
+.guide { line-height: 1.6; min-width: 0; }
+.guide table { display: block; overflow-x: auto; max-width: 100%; font-size: .88rem; }
+.guide td, .guide th { min-width: 96px; }
+.guide pre { white-space: pre-wrap; word-break: break-word; }
+.guide h1 { font-size: 1.45rem; } .guide h2 { margin-top: 1.6em; font-size: 1.15rem; }

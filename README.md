@@ -1,6 +1,6 @@
 # 🎙️ Voice Cleaner
 
-Offline speech enhancement for audio and video files. Voice Cleaner removes background noise, hum, hiss, room echo and handling noise, separates or keeps music, evens out levels and delivers loudness‑normalized output. It all happens on your own computer, in a simple browser UI.
+Offline speech enhancement for audio and video files. Voice Cleaner removes background noise, hum, hiss, room echo and handling noise, separates or keeps music, evens out levels and delivers loudness‑normalized output. It all happens on your own computer or Android phone, in a modern web app you can install to your home screen.
 
 Nothing is uploaded and nothing is downloaded at run time. **All three AI models are in this repository** (`models/`, stored with Git LFS).
 
@@ -19,6 +19,8 @@ Nothing is uploaded and nothing is downloaded at run time. **All three AI models
   - A full Manual panel: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
 - **Broadcast‑safe output:** an exact LUFS target (−16 by default) and a true‑peak limiter, so nothing clips.
 - **Video in, video out:** the picture is copied untouched and only the audio is replaced. Batch processing works for any number of files.
+- **Works on every screen:** a responsive layout for phone, tablet and desktop, in light and dark mode. The built‑in guide is one tap away under **?**.
+- **Installable app:** Chrome on Android installs it as a WebAPK with its own icon, and desktop Chrome and Edge install it as a PWA. The service worker shows a friendly "start the server" screen if the app is opened while the server is off.
 
 ## Quick start (macOS)
 
@@ -38,6 +40,24 @@ Nothing is uploaded and nothing is downloaded at run time. **All three AI models
    - After that, the app opens in your browser at http://127.0.0.1:7860 and works fully offline.
 
 If macOS blocks `start.command`, right‑click it and choose **Open** once.
+
+## Quick start (Android)
+
+Voice Cleaner runs on the phone itself, inside [Termux](https://f-droid.org/packages/com.termux/). Install Termux from F‑Droid or GitHub; the Play Store version is outdated. Then, in Termux:
+
+```bash
+pkg install -y git git-lfs
+```
+```bash
+git clone https://github.com/jabez4jc/voice-cleaner.git
+```
+```bash
+bash voice-cleaner/install-android.sh
+```
+
+The first install compiles a few packages on the phone and takes 20–40 minutes. After that, start the app with `vc`. In Chrome, tap **⋮ → Add to home screen → Install** to get the app icon. Full steps are in the [user guide](USER_GUIDE.md#2-setting-it-up-on-android).
+
+> **Status:** the Android installer hasn't been run on a real phone yet. Its steps were rehearsed on a Mac with the same Python (3.14), numpy (2.5), torch (2.15) and torchaudio (2.11) that Termux ships, and all modes passed. Please open an issue if a step fails on your device.
 
 ### Other platforms / manual install
 
@@ -82,6 +102,8 @@ decode (ffmpeg, 48 kHz mono)
 | `app.py` | The browser UI (Gradio) |
 | `enhance.py` | The processing pipeline, also usable from the command line |
 | `start.command` | One‑click installer and launcher for macOS |
+| `install-android.sh` | Installer for Android (Termux); adds the `vc` command |
+| `assets/` | App icon and stylesheet |
 | `models/DeepFilterNet3/` | Standard‑mode noise removal model (8 MB) |
 | `models/demucs/` | Voice/music separation model, htdemucs (80 MB) |
 | `models/resemble-enhance/` | Studio‑mode enhancer model (680 MB) |

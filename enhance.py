@@ -25,6 +25,10 @@ class _Stub(types.ModuleType):
 for _n in ("deepspeed", "deepspeed.accelerator", "deepspeed.runtime", "deepspeed.runtime.engine",
            "deepspeed.runtime.utils"):
     sys.modules.setdefault(_n, _Stub(_n))
+try:  # librosa: only resemble-enhance's training-data code imports it; it needs numba, which Android lacks
+    import librosa  # noqa: F401
+except ImportError:
+    sys.modules["librosa"] = _Stub("librosa")
 
 SR = 48000
 MODELS = Path(__file__).parent / "models"  # all three models ship with the app, nothing downloads
@@ -79,6 +83,10 @@ def denoise(x, progress=None, atten_db=None):
 def studio(x, progress=None, nfe=32, lambd=0.9, tau=0.5):
     """Resemble Enhance: denoise, then regenerate the voice with studio clarity. Generative and slower."""
     from resemble_enhance.enhancer.inference import enhance as re_enhance
+    import resemble_enhance.enhancer.lcfm.cfm as cfm
+    import scipy.optimize
+    # numpy 2 (Android/Termux) refuses float() on the 1-element array fsolve returns; hand cfm a scalar instead
+    cfm.scipy = types.SimpleNamespace(optimize=types.SimpleNamespace(fsolve=lambda *a, **k: scipy.optimize.fsolve(*a, **k)[0]))
     from torchaudio.functional import resample
 
     if progress:
