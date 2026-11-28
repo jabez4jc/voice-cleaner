@@ -100,3 +100,7 @@ The bundled models are redistributed under their original licenses:
 ## Documentation
 
 See **[USER_GUIDE.md](USER_GUIDE.md)** for a walkthrough of every mode, preset and control, plus tips and troubleshooting.
+
+## License
+
+Voice Cleaner's code is released under the [MIT License](LICENSE). The bundled models keep their own licenses, listed above.
