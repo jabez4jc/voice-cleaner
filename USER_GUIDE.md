@@ -1,0 +1,141 @@
+# Voice Cleaner — User Guide
+
+## 1. Starting the app
+
+Double‑click **`start.command`**. A Terminal window opens and the app appears in your browser at **http://127.0.0.1:7860**.
+
+- Keep the Terminal window open while you use the app.
+- To quit, close that Terminal window.
+
+## 2. Cleaning a file in four steps
+
+1. **Drop files** into the "Drop audio or video files" box. You can add several at once, and they're processed one after another.
+2. Pick a **Mode**, a **Music and songs** option and a **Tuning**. The table below covers the common cases.
+3. Click **Enhance**.
+4. Compare the result with the **Before** and **After** players. The players show the first file of the batch. Then download from **Download cleaned files**.
+
+| Your file | Mode | Music and songs | Even out | Tuning |
+|---|---|---|---|---|
+| Talking only, some background noise | Standard | No music | off | Auto (or a preset) |
+| Muffled, echoey or phone‑quality voice | Studio | No music | off | Auto |
+| Talking over background music you want gone | Standard | Remove music | off | Auto |
+| Talking + music + songs (event, vlog, wedding, church) | Standard | Keep music | on | **Auto — mixed speech & music** |
+| Recording that will be mixed under music later | Standard | No music | off | Voiceover |
+
+Video files come back as video. The picture isn't re‑encoded, so quality and sync are identical. Audio files come back as WAV.
+
+## 3. Mode
+
+| Mode | What it does | Speed |
+|---|---|---|
+| **Standard — fast noise removal** | Removes noise, hum, hiss, wind, traffic and keyboard sounds while keeping the real voice. Natural results on most recordings. | About 10× faster than real time |
+| **Studio — rebuilds the voice** | Generative: removes noise, then regenerates the voice with studio clarity. Fixes echo and muffled or thin mics. It can slightly change the voice's character. | About 1.5× the audio length |
+
+Try Standard first. Use Studio when the voice itself sounds bad, not just the background.
+
+## 4. Music and songs
+
+| Option | Use it when |
+|---|---|
+| **No music** | The file is speech only. This is the fastest option. |
+| **Remove music** | You want only the voice: music, songs and backing tracks are removed. |
+| **Keep music, clean only the voice** | The file mixes speech with music or songs and you want to keep them. |
+
+In **Keep music** mode:
+
+- The voice is split from the music and cleaned on its own. The music is added back at its original level, which you can change with **Music level** in Manual.
+- **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
+- **Noise isn't allowed back in through the music track.** Something only counts as music if it lasts and has musical pitch. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
+
+## 5. Even out speech and music levels
+
+Tick this when the talking is much quieter than the songs, which is common when one camera records both. Quiet talking is raised and loud songs are lowered so everything plays at a similar volume.
+
+- The leveler works over sections of a few seconds, so it never pumps between words.
+- It ignores pauses, so room noise isn't boosted.
+
+In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goes halfway.
+
+## 6. Tuning
+
+| Tuning | What it does |
+|---|---|
+| **Auto** | Recommended settings: full noise removal, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
+| **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and adds light compression so speech, music and songs sit together. |
+| **Podcast** | Warm and clear, moderate compression, −16 LUFS. |
+| **YouTube** | Brighter and more compressed, so it's louder and punchier: −14 LUFS. |
+| **Voiceover** | Warmer and tighter, −18 LUFS with extra headroom for mixing under music or video. |
+| **Manual** | Set everything yourself. |
+
+Choosing a preset opens the settings panel already filled in, and you can still change anything. Choosing a preset again resets the panel to that preset.
+
+## 7. Manual controls
+
+### Noise
+| Control | Range | Default | Notes |
+|---|---|---|---|
+| Noise reduction | 0–100 % | 100 | Lower it if the voice starts to sound processed. Standard mode only. |
+| Max noise reduction | 6–100 dB | 100 (no limit) | 20–40 dB leaves a little room tone for a more natural sound. Standard mode only. |
+| Music level | 0–150 % | 100 | With Keep music: 100 = as in the original. |
+
+### Tone
+| Control | Range | Default | Notes |
+|---|---|---|---|
+| Rumble cut | 0–200 Hz | 70 | Removes low thumps, traffic and handling rumble. 0 turns it off. |
+| Warmth | −6 to +6 dB | 0 | Bass around 150 Hz. |
+| Clarity | −6 to +6 dB | 0 | Presence around 4 kHz. Helps the voice cut through. |
+| De‑ess | 0–100 % | 0 | Tames harsh "s" sounds. |
+
+### Volume
+| Control | Range | Default | Notes |
+|---|---|---|---|
+| Compression | 0–100 % | 0 | Evens out loud and quiet words. |
+| Normalize loudness | on/off | on | Turn off to keep the original level. |
+| Loudness target | −24 to −12 LUFS | −16 | Podcasts −16, YouTube −14, broadcast −23. |
+| Leveling strength | 0–100 % | 100 | Used only when Even out is ticked. |
+| Output gain | −12 to +12 dB | 0 | Extra boost or cut after everything else. |
+| Peak ceiling | −6 to 0 dB | −1.5 | True‑peak limit, so nothing ever clips. |
+
+### Studio mode
+These controls are active only in Studio mode.
+
+| Control | Range | Default | Notes |
+|---|---|---|---|
+| Quality steps | 16–128 | 32 | Higher is cleaner but slower. |
+| Denoise before rebuilding | 0–100 % | 90 | Lower it for clean but muffled recordings. |
+| Variation | 0–100 % | 50 | Lower stays closer to the original voice. |
+
+## 8. Tips
+
+- **Voice sounds robotic or watery:** lower Noise reduction to 70–80% or set Max noise reduction to 25 dB.
+- **Too much bass or boom:** raise Rumble cut to 100–120 Hz or lower Warmth.
+- **Voice sounds dull:** add +2 dB Clarity.
+- **Sibilance is sharp after enhancing:** De‑ess 30–50%.
+- **Music too loud under talking (Keep music):** Music level 60–80%.
+- **Long files:** a 10‑minute 1080p video in mixed mode takes about 1.5–2 minutes on an Apple Silicon Mac. Memory use stays flat on hour‑long files.
+
+## 9. Command line
+
+```bash
+.venv/bin/python enhance.py "my video.mp4" ./out standard
+```
+
+The command line uses Auto settings with No music. For other settings, use the app.
+
+## 10. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Install ffmpeg first" | Run `brew install ffmpeg`. |
+| macOS says `start.command` can't be opened | Right‑click it and choose **Open** once. |
+| Models are tiny text files / "invalid load key" | Git LFS wasn't installed when you cloned. Run `git lfs install` and then `git lfs pull` in the folder. |
+| Browser doesn't open | Go to http://127.0.0.1:7860 yourself. |
+| A file shows a warning and is skipped | It has no audio track or is damaged. The other files in the batch still run. |
+
+## 11. Known limits
+
+- A click that lands exactly on a word in a speech section isn't repaired.
+- Handling noise during a song stays in, though the music mostly covers it.
+- In Keep music, a music sting shorter than about 2 seconds inside a speech section may be muted.
+- On a file that is all music, the quietest passages can be dipped. Use No music or Remove music for those.
+- Studio mode is generative and may slightly change the character of a voice.

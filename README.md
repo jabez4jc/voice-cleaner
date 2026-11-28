@@ -1,0 +1,102 @@
+# 🎙️ Voice Cleaner
+
+Offline speech enhancement for audio and video files. Voice Cleaner removes background noise, hum, hiss, room echo and handling noise, separates or keeps music, evens out levels and delivers loudness‑normalized output. It all happens on your own computer, in a simple browser UI.
+
+Nothing is uploaded and nothing is downloaded at run time. **All three AI models are in this repository** (`models/`, stored with Git LFS).
+
+## Features
+
+- **Two cleaning engines**
+  - **Standard**: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet). It's fast (about 10× real time on Apple Silicon) and natural‑sounding.
+  - **Studio**: [Resemble Enhance](https://github.com/resemble-ai/resemble-enhance). It's generative: it rebuilds muffled, thin or echoey voices with studio clarity. It's slower.
+- **Music and songs** ([Demucs htdemucs](https://github.com/facebookresearch/demucs))
+  - **Remove music:** only the voice is left.
+  - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing isn't touched, and camera clicks or handling noise that sit between words get muted.
+- **Even out speech and music levels:** quiet talking is raised and loud songs are lowered. The leveler works section by section, ignores pauses and never pumps the noise floor.
+- **Tuning**
+  - Auto, plus "Auto — mixed speech & music".
+  - Presets for Podcast, YouTube and Voiceover.
+  - A full Manual panel: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
+- **Broadcast‑safe output:** an exact LUFS target (−16 by default) and a true‑peak limiter, so nothing clips.
+- **Video in, video out:** the picture is copied untouched and only the audio is replaced. Batch processing works for any number of files.
+
+## Quick start (macOS)
+
+1. Install [Homebrew](https://brew.sh), then ffmpeg and Git LFS:
+   ```bash
+   brew install ffmpeg git-lfs
+   ```
+   ```bash
+   git lfs install
+   ```
+2. Clone the repository. This pulls the models, about 770 MB:
+   ```bash
+   git clone https://github.com/jabez4jc/voice-cleaner.git
+   ```
+3. Double‑click **`start.command`** in the `voice-cleaner` folder.
+   - The first run installs Python and the packages. This needs internet once and takes a few minutes.
+   - After that, the app opens in your browser at http://127.0.0.1:7860 and works fully offline.
+
+If macOS blocks `start.command`, right‑click it and choose **Open** once.
+
+### Other platforms / manual install
+
+These steps need Python 3.11 and ffmpeg on your PATH.
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+```bash
+.venv/bin/pip install --no-deps resemble-enhance==0.0.1
+```
+```bash
+.venv/bin/python app.py
+```
+
+Processing uses an NVIDIA GPU (CUDA) or Apple GPU (MPS) when one is available, and the CPU otherwise.
+
+## Command line
+
+```bash
+.venv/bin/python enhance.py input.mp4 [output_dir] [standard|studio]
+```
+
+The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out as WAV.
+
+## How it works
+
+```
+decode (ffmpeg, 48 kHz mono)
+  └─ [music] Demucs → voice stem + music stem
+        └─ DeepFilterNet3 (Standard) or Resemble Enhance (Studio) on the voice
+              └─ [keep music] music gate (sustained + tonal only) + untouched singing
+                    └─ [even out] section leveler
+                          └─ EQ / de‑ess / compressor → gain to LUFS target → 4× true‑peak limiter
+                                └─ remux into the original video (picture copied)
+```
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app.py` | The browser UI (Gradio) |
+| `enhance.py` | The processing pipeline, also usable from the command line |
+| `start.command` | One‑click installer and launcher for macOS |
+| `models/DeepFilterNet3/` | Standard‑mode noise removal model (8 MB) |
+| `models/demucs/` | Voice/music separation model, htdemucs (80 MB) |
+| `models/resemble-enhance/` | Studio‑mode enhancer model (680 MB) |
+| `USER_GUIDE.md` | How to use every option |
+
+## Model licenses
+
+The bundled models are redistributed under their original licenses:
+
+| Model | License | Source |
+|---|---|---|
+| DeepFilterNet3 | MIT / Apache‑2.0 | https://github.com/Rikorose/DeepFilterNet |
+| Demucs htdemucs | MIT | https://github.com/facebookresearch/demucs |
+| Resemble Enhance | MIT | https://github.com/resemble-ai/resemble-enhance |
+
+## Documentation
+
+See **[USER_GUIDE.md](USER_GUIDE.md)** for a walkthrough of every mode, preset and control, plus tips and troubleshooting.

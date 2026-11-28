@@ -1,0 +1,19 @@
+deepfilternet==0.5.6
+torch
+torchaudio
+gradio>=5
+demucs==4.0.1
+numpy
+scipy
+# Studio mode (resemble-enhance itself is installed with --no-deps by start.command)
+omegaconf
+rich
+librosa
+pandas
+matplotlib
+tqdm
+soundfile
+resampy
+celluloid
+ptflops
+tabulate
