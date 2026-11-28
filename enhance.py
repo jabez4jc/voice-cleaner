@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy.signal import lfilter, welch
 
 # ponytail: deepfilternet 0.5.6 imports a torchaudio module removed in torchaudio 2.1+, only for a type hint.
 # Stub it instead of pinning an old torch. Drop this once deepfilternet ships a fix.
@@ -35,8 +36,13 @@ MODELS = Path(__file__).parent / "models"  # all three models ship with the app,
 CHUNK, OVERLAP = 60 * SR, SR  # 60 s chunks, 1 s crossfade keeps memory flat on hour-long files
 _model = None
 # Auto mode = these. Manual mode overrides any of them (see app.py for the UI ranges).
-DEFAULTS = dict(strength=1.0, atten_db=None, music_level=1.0, highpass=70, warmth=0, presence=0, deess=0,
-                compress=0, level=0, loudness=-16, gain=0, ceiling=-1.5, nfe=32, lambd=0.9, tau=0.5)
+# presence=None = auto clarity (measured per file). channel: auto|mix|left|right. fmt: output for audio-only files.
+DEFAULTS = dict(strength=1.0, atten_db=None, music_level=1.0, highpass=70, warmth=0, presence=None, deess=0,
+                compress=0, level=0, loudness=-16, gain=0, ceiling=-1.5, nfe=32, lambd=0.9, tau=0.5,
+                channel="auto", fmt="wav")
+FORMATS = {"wav": ["-c:a", "pcm_s16le"], "flac": ["-c:a", "flac", "-compression_level", "8"],
+           "mp3": ["-c:a", "libmp3lame", "-b:a", "192k"], "opus": ["-c:a", "libopus", "-b:a", "96k"]}
+CLARITY_TARGET = -14.0  # dB of 3-6 kHz vs 200-500 Hz energy in a clean studio voice (measured on reference speech)
 
 
 def _df():
@@ -54,12 +60,67 @@ def has_video(path):
     return any(not s.get("disposition", {}).get("attached_pic") for s in json.loads(out).get("streams", []))
 
 
-def decode(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(SR),
-                          "-f", "f32le", "-"], capture_output=True, check=True).stdout
+def frame_db(x, n=SR // 10):
+    """Level of each 0.1 s frame in dB."""
+    f = x[:len(x) // n * n].reshape(-1, n)
+    return 10 * np.log10((f.astype(np.float64) ** 2).mean(1) + 1e-12)
+
+
+def snr(x):
+    db = frame_db(x)
+    return np.percentile(db, 95) - np.percentile(db, 10) if len(db) else 0.0
+
+
+def decode(path, channel="auto", notes=None):
+    """Mono float32 at SR. Stereo: 'auto' keeps only the cleaner channel when it's clearly cleaner (separate mics,
+    e.g. lapel on one side and camera mic on the other) or when mixing would cancel (one side polarity-flipped)."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "2", "-ar", str(SR),
+                          "-f", "f32le", "-"], capture_output=True, check=True).stdout  # mono comes back as L=R
     if not raw:
         raise ValueError("No audio track found in this file.")
-    return np.frombuffer(raw, np.float32).copy()
+    lr = np.frombuffer(raw, np.float32).reshape(-1, 2)
+    if channel in ("left", "right"):
+        return lr[:, int(channel == "right")].copy()
+    mix = lr.mean(1)
+    if channel == "auto":
+        s = [snr(lr[:, 0]), snr(lr[:, 1])]
+        rms = np.sqrt((lr.astype(np.float64) ** 2).mean(0))
+        cancels = np.sqrt((mix.astype(np.float64) ** 2).mean()) < 0.5 * rms.max()
+        if abs(s[0] - s[1]) > 3 or cancels:
+            best = int(s[1] > s[0])
+            if notes is not None:
+                notes.append(f"Used the {'right' if best else 'left'} channel only: "
+                             + ("mixing the two would cancel the sound" if cancels and abs(s[0] - s[1]) <= 3
+                                else f"it is {abs(s[0] - s[1]):.0f} dB cleaner than the other"))
+            return lr[:, best].copy()
+    return mix
+
+
+def clarity(y):
+    """Auto clarity: how many dB of 4 kHz presence boost the voice needs to sound as clear as a studio voice (0-6).
+    Boost only, never cut. Half as much on already heavily compressed audio, where a boost turns harsh."""
+    db = frame_db(y)
+    if len(db) < 10 or np.percentile(db, 95) < -80:  # too short, or silent: nothing to judge
+        return 0.0
+    n = SR // 10
+    act = y[:len(db) * n].reshape(-1, n)[db > np.percentile(db, 95) - 20].ravel()  # speech frames only
+    fr, P = welch(act, SR, nperseg=4096)
+    tilt = 10 * np.log10(P[(fr >= 3000) & (fr < 6000)].sum() / (P[(fr >= 200) & (fr < 500)].sum() + 1e-20) + 1e-20)
+    if not np.isfinite(tilt):
+        return 0.0
+    g = np.clip((CLARITY_TARGET - tilt) / 0.85, 0, 6)  # a 4 kHz Q=1 peak lifts 3-6 kHz by ~0.85x its gain (measured on speech)
+    if 20 * np.log10(np.abs(act).max() / (np.sqrt((act ** 2).mean()) + 1e-12) + 1e-12) < 8:
+        g /= 2
+    return round(float(g) * 2) / 2
+
+
+def peak_eq(y, f0, g, q=1.0):
+    """RBJ peaking EQ (same shape as ffmpeg's equalizer), applied in numpy so it can hit the voice before music mixes in."""
+    A, w = 10 ** (g / 40), 2 * np.pi * f0 / SR
+    al = np.sin(w) / (2 * q)
+    b = [1 + al * A, -2 * np.cos(w), 1 - al * A]
+    a = [1 + al / A, -2 * np.cos(w), 1 - al / A]
+    return lfilter(b, a, y).astype(np.float32)
 
 
 def denoise(x, progress=None, atten_db=None):
@@ -224,12 +285,13 @@ def level(y, amount=1.0, max_db=24.0):
     return (y * 10 ** (np.interp(np.arange(len(y)), np.arange(n) * hop + hop / 2, g) / 20)).astype(np.float32)
 
 
-def process(src, out_dir, progress=None, mode="standard", music=None, **opts):
+def process(src, out_dir, progress=None, mode="standard", music=None, notes=None, **opts):
     """Clean one file. music: None, "remove" or "keep" (clean only the voice, mix the music back at music_level).
-    opts override DEFAULTS. Returns (cleaned_file, cleaned_preview_wav, original_preview_wav)."""
+    opts override DEFAULTS. notes: optional list that collects what auto features decided.
+    Returns (cleaned_file, cleaned_preview_wav, original_preview_wav)."""
     o = {**DEFAULTS, **opts}
     src, out_dir = Path(src), Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
-    orig = x = decode(src)
+    orig = x = decode(src, o["channel"], notes)
     if music:
         x, backing = separate(x, progress)
     voice = x
@@ -237,10 +299,17 @@ def process(src, out_dir, progress=None, mode="standard", music=None, **opts):
         y = studio(x, progress, o["nfe"], o["lambd"], o["tau"])
     else:
         y = o["strength"] * denoise(x, progress, o["atten_db"]) + (1 - o["strength"]) * x
+    song = None
     if music == "keep":  # music skips the speech cleaner; muted where none plays
         depth = (30 if o["atten_db"] is None else min(30, o["atten_db"])) * o["strength"]
         gain, song = music_gate(voice, backing, depth)
-        y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner 
+    if o["presence"] is None:  # auto clarity: judged on speech only, applied to the cleaned voice only,
+        g = clarity(y if song is None else y[song < 0.5])  # so music and singing keep their own tone
+        y = peak_eq(y, 4000, g) if g else y
+        if notes is not None and g:
+            notes.append(f"Added {g:g} dB of clarity: the voice sounded dull")
+    if music == "keep":
+        y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner
         y = y + o["music_level"] * backing * gain
     y = level(y, o["level"])
     x = orig  # "Before" preview should be the untouched original
@@ -248,7 +317,7 @@ def process(src, out_dir, progress=None, mode="standard", music=None, **opts):
     tmp = Path(tempfile.mkdtemp())
     raw = tmp / "clean_raw.f32"
     y.astype(np.float32).tofile(raw)
-    clean_wav = out_dir / f"{src.stem}_enhanced.wav"
+    clean_wav = tmp / f"{src.stem}_enhanced.wav"  # preview + remux source; the saved file is encoded below
     boost = 0.0
     for _ in range(4):  # render, measure, top up the gain. The limiter shaves loudness off peaky speech,
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", str(raw),
@@ -266,7 +335,9 @@ def process(src, out_dir, progress=None, mode="standard", music=None, **opts):
     raw.unlink()
 
     if not has_video(src):
-        return clean_wav, clean_wav, orig_wav
+        out = out_dir / f"{src.stem}_enhanced.{o['fmt']}"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(clean_wav), *FORMATS[o["fmt"]], str(out)], check=True)
+        return out, clean_wav, orig_wav
     ext = src.suffix.lower()
     acodec = ["-c:a", "libopus", "-b:a", "160k"] if ext == ".webm" else ["-c:a", "aac", "-b:a", "192k"]
     out_video = out_dir / f"{src.stem}_enhanced{ext if ext in ('.mp4', '.mov', '.mkv', '.webm', '.m4v') else '.mp4'}"
@@ -275,6 +346,7 @@ def process(src, out_dir, progress=None, mode="standard", music=None, **opts):
     return out_video, clean_wav, orig_wav
 
 
-if __name__ == "__main__":  # CLI: python enhance.py input [output_dir] [standard|studio]
-    a = sys.argv[1:] + [".", "standard"][len(sys.argv) - 2:]
-    print(process(a[0], a[1], mode=a[2])[0])
+if __name__ == "__main__":  # CLI: python enhance.py input [output_dir] [standard|studio] [wav|flac|mp3|opus]
+    a = sys.argv[1:] + [".", "standard", "wav"][len(sys.argv) - 2:]
+    notes = []
+    print(process(a[0], a[1], mode=a[2], fmt=a[3], notes=notes)[0], *notes, sep="\n")

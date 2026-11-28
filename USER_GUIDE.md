@@ -39,8 +39,10 @@ On a phone, start with **Standard** mode. Phones have no GPU support here, so ev
 
 1. **Add files** in step 1: drop them in, or tap the box to pick them. You can add several at once, and they're processed one after another.
 2. Pick a **Mode**, a **Music and songs** option and a **Tuning**. The table below covers the common cases.
-3. Tap **✨ Enhance**. On a phone it stays at the bottom of the screen as you scroll.
+3. Under **Save audio as**, pick the file type for audio files (see below). Then tap **✨ Enhance**. On a phone the button stays at the bottom of the screen as you scroll.
 4. Compare the result with the **Before** and **After** players. The players show the first file of the batch. Then download from **Download cleaned files**.
+
+While it works, short notes pop up when Voice Cleaner makes an automatic decision about a file. For example: "Used the left channel only: it is 9 dB cleaner than the other" or "Added 3.5 dB of clarity: the voice sounded dull".
 
 | Your file | Mode | Music and songs | Even out | Tuning |
 |---|---|---|---|---|
@@ -50,7 +52,19 @@ On a phone, start with **Standard** mode. Phones have no GPU support here, so ev
 | Talking + music + songs (event, vlog, wedding, church) | Standard | Keep music | on | **Auto — mixed speech & music** |
 | Recording that will be mixed under music later | Standard | No music | off | Voiceover |
 
-Video files come back as video. The picture isn't re‑encoded, so quality and sync are identical. Audio files come back as WAV.
+Video files come back as video. The picture isn't re‑encoded, so quality and sync are identical. Audio files are saved in the format you pick:
+
+| Save audio as | Size for 1 minute | Use it for |
+|---|---|---|
+| **WAV** | about 5.8 MB | Editing further, maximum compatibility |
+| **FLAC** | about 2.0 MB | Archiving: lossless like WAV, a third of the size |
+| **MP3** (192 kbps) | about 1.4 MB | Sharing, podcasts, any player |
+| **Opus** (96 kbps) | about 0.6 MB | Smallest files, messaging apps, web |
+
+### Automatic decisions
+
+- **Stereo channels.** If a recording has two different mics, one on each side (for example a lapel mic on one side and the camera mic on the other), Voice Cleaner uses only the cleaner side when it's clearly cleaner. It does the same when one side is polarity‑flipped, because mixing the two would cancel the sound. Normal stereo is mixed as usual. To choose yourself, use **Stereo channels** in Manual.
+- **Clarity (Auto tuning only).** Voice Cleaner measures how bright the cleaned voice is and adds up to 6 dB of clarity around 4 kHz if it sounds dull. It never makes a voice duller, and it boosts less on audio that's already heavily compressed. With Keep music, it judges and boosts the speech only, so music and singing keep their own tone. Presets and Manual use the **Clarity** slider instead.
 
 ## 4. Mode
 
@@ -88,7 +102,7 @@ In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goe
 
 | Tuning | What it does |
 |---|---|
-| **Auto** | Recommended settings: full noise removal, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
+| **Auto** | Recommended settings: full noise removal, 70 Hz rumble cut, automatic clarity, −16 LUFS loudness, −1.5 dB peak ceiling. |
 | **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and adds light compression so speech, music and songs sit together. |
 | **Podcast** | Warm and clear, moderate compression, −16 LUFS. |
 | **YouTube** | Brighter and more compressed, so it's louder and punchier: −14 LUFS. |
@@ -105,6 +119,7 @@ Choosing a preset opens the settings panel already filled in, and you can still 
 | Noise reduction | 0–100 % | 100 | Lower it if the voice starts to sound processed. Standard mode only. |
 | Max noise reduction | 6–100 dB | 100 (no limit) | 20–40 dB leaves a little room tone for a more natural sound. Standard mode only. |
 | Music level | 0–150 % | 100 | With Keep music: 100 = as in the original. |
+| Stereo channels | Auto / Mix both / Left / Right | Auto | Auto uses only the cleaner side when the two mics differ. |
 
 ### Tone
 | Control | Range | Default | Notes |
@@ -147,8 +162,11 @@ These controls are active only in Studio mode.
 ```bash
 .venv/bin/python enhance.py "my video.mp4" ./out standard
 ```
+```bash
+.venv/bin/python enhance.py interview.wav ./out standard flac
+```
 
-The command line uses Auto settings with No music. For other settings, use the app.
+The command line uses Auto settings with No music. The last argument picks the audio format: wav (default), flac, mp3 or opus. Automatic decisions are printed after the file name. For other settings, use the app.
 
 ## 11. Troubleshooting
 

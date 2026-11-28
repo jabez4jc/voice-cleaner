@@ -17,7 +17,11 @@ Nothing is uploaded and nothing is downloaded at run time. **All three AI models
   - Auto, plus "Auto — mixed speech & music".
   - Presets for Podcast, YouTube and Voiceover.
   - A full Manual panel: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
+- **Automatic decisions per file**
+  - **Stereo channel picking:** when the two sides are different mics, only the cleaner one is used. Polarity‑flipped stereo is caught too.
+  - **Automatic clarity:** the voice's brightness is measured, and up to 6 dB of presence is added if it sounds dull. With Keep music, only the speech is measured and boosted.
 - **Broadcast‑safe output:** an exact LUFS target (−16 by default) and a true‑peak limiter, so nothing clips.
+- **Choice of format:** audio is saved as WAV, FLAC, MP3 or Opus.
 - **Video in, video out:** the picture is copied untouched and only the audio is replaced. Batch processing works for any number of files.
 - **Works on every screen:** a responsive layout for phone, tablet and desktop, in light and dark mode. The built‑in guide is one tap away under **?**.
 - **Installable app:** Chrome on Android installs it as a WebAPK with its own icon, and desktop Chrome and Edge install it as a PWA. The service worker shows a friendly "start the server" screen if the app is opened while the server is off.
@@ -78,17 +82,18 @@ Processing uses an NVIDIA GPU (CUDA) or Apple GPU (MPS) when one is available, a
 ## Command line
 
 ```bash
-.venv/bin/python enhance.py input.mp4 [output_dir] [standard|studio]
+.venv/bin/python enhance.py input.mp4 [output_dir] [standard|studio] [wav|flac|mp3|opus]
 ```
 
-The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out as WAV.
+The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out in the chosen format (WAV by default).
 
 ## How it works
 
 ```
-decode (ffmpeg, 48 kHz mono)
+decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
   └─ [music] Demucs → voice stem + music stem
         └─ DeepFilterNet3 (Standard) or Resemble Enhance (Studio) on the voice
+              └─ [auto] clarity EQ measured on speech, applied to the voice
               └─ [keep music] music gate (sustained + tonal only) + untouched singing
                     └─ [even out] section leveler
                           └─ EQ / de‑ess / compressor → gain to LUFS target → 4× true‑peak limiter
@@ -102,6 +107,7 @@ decode (ffmpeg, 48 kHz mono)
 | `app.py` | The browser UI (Gradio) |
 | `enhance.py` | The processing pipeline, also usable from the command line |
 | `start.command` | One‑click installer and launcher for macOS |
+| `test_enhance.py` | Self‑check for channel picking, clarity and formats: `.venv/bin/python test_enhance.py` |
 | `install-android.sh` | Installer for Android (Termux); adds the `vc` command |
 | `assets/` | App icon and stylesheet |
 | `models/DeepFilterNet3/` | Standard‑mode noise removal model (8 MB) |

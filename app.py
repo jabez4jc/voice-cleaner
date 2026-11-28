@@ -14,6 +14,7 @@ OUT.mkdir(exist_ok=True)
 MUSIC = {"No music": None, "Remove music": "remove", "Keep music": "keep"}
 MODES = {"Standard — fast": "standard", "Studio — rebuilds voice": "studio"}
 MIXED = "Auto — mixed speech & music"
+CHANNELS = {"Auto": "auto", "Mix both": "mix", "Left": "left", "Right": "right"}
 # Auto modes use enhance.DEFAULTS plus these (enhance units). Mixed also turns on Keep music + leveling in the UI.
 AUTO = {"Auto": {}, MIXED: dict(compress=0.2)}  # light compression glues speech, music and songs together
 # Presets override the manual panel's defaults (UI units: %, dB, Hz, LUFS)
@@ -31,7 +32,8 @@ def manual_opts(v):
                 music_level=v["music_level"] / 100, highpass=v["highpass"], warmth=v["warmth"],
                 presence=v["presence"], deess=v["deess"] / 100, compress=v["compress"] / 100,
                 loudness=v["loudness"] if v["normalize"] else None, gain=v["gain"], ceiling=v["ceiling"],
-                level=v["level_amt"] / 100, nfe=int(v["nfe"]), lambd=v["lambd"] / 100, tau=v["tau"] / 100)
+                level=v["level_amt"] / 100, nfe=int(v["nfe"]), lambd=v["lambd"] / 100, tau=v["tau"] / 100,
+                channel=CHANNELS[v["channel"]])
 
 
 ICON = Path(__file__).parent / "assets" / "icon.png"
@@ -87,11 +89,13 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                                            info="Below 100 keeps a little room tone so it sounds natural (try 20–40)")
                     c["music_level"] = gr.Slider(0, 150, 100, step=5, label="Music level (%)",
                                                  info="With 'Keep music': 100 = as in the original, lower = quieter")
+                    c["channel"] = gr.Radio(list(CHANNELS), value="Auto", label="Stereo channels",
+                                            info="Auto uses only the cleaner side when the two mics differ")
                 with gr.Accordion("Tone", open=False):
                     c["highpass"] = gr.Slider(0, 200, 70, step=5, label="Rumble cut (Hz)",
                                               info="Removes low thumps and traffic rumble. 0 turns it off")
                     c["warmth"] = gr.Slider(-6, 6, 0, step=0.5, label="Warmth (dB)", info="Bass around 150 Hz")
-                    c["presence"] = gr.Slider(-6, 6, 0, step=0.5, label="Clarity (dB)", info="Presence around 4 kHz")
+                    c["presence"] = gr.Slider(-6, 6, 0, step=0.5, label="Clarity (dB)", info="Presence around 4 kHz. Auto tuning measures each file and sets this itself")
                     c["deess"] = gr.Slider(0, 100, 0, step=5, label="De-ess (%)", info="Tames harsh 's' sounds")
                 with gr.Accordion("Volume", open=False):
                     c["compress"] = gr.Slider(0, 100, 0, step=5, label="Compression (%)",
@@ -111,6 +115,9 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                     c["lambd"] = gr.Slider(0, 100, 90, step=5, label="Denoise before rebuilding (%)", interactive=False)
                     c["tau"] = gr.Slider(0, 100, 50, step=5, label="Variation (%)", interactive=False,
                                          info="Lower stays closer to the original voice")
+            fmt = gr.Radio(["WAV", "FLAC", "MP3", "Opus"], value="WAV", label="Save audio as",
+                           info="WAV and FLAC are lossless; FLAC is about a third of the size. MP3 and Opus are small. "
+                                "Video files stay video.")
             go = gr.Button("✨ Enhance", variant="primary", size="lg", elem_id="go")
         with gr.Column(scale=5, min_width=320, elem_classes=["card", "results"]):
             step("✓", "Result", "Compare, then download. Players show the first file.")
@@ -126,15 +133,19 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
         else:
             opts = manual_opts({k: v[comp] for k, comp in c.items()})
             opts["level"] = opts["level"] if v[even] else 0
+        opts["fmt"] = v[fmt].lower()
         results, first = [], None
         for i, f in enumerate(v[files]):
             progress(0, desc=f"File {i + 1}/{len(v[files])}: {Path(f).name}")
+            notes = []
             try:
                 out, clean_wav, orig_wav = process(f, tempfile.mkdtemp(dir=OUT), progress, MODES[v[mode]],
-                                                   MUSIC[v[music]], **opts)
+                                                   MUSIC[v[music]], notes, **opts)
             except Exception as e:  # one bad file shouldn't kill the batch
                 gr.Warning(f"{Path(f).name}: {e}")
                 continue
+            for n in notes:  # what the auto features decided, e.g. which stereo channel was used
+                gr.Info(f"{Path(f).name}: {n}")
             results.append(str(out))
             first = first or (str(orig_wav), str(clean_wav))
         if not results:
@@ -156,7 +167,7 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                 + [gr.update(interactive=MODES[m] == "studio")] * 3,
                 mode, [c["strength"], c["atten"], c["nfe"], c["lambd"], c["tau"]])
     c["normalize"].change(lambda n: gr.update(interactive=n), c["normalize"], c["loudness"])
-    go.click(run, {files, mode, music, even, tuning, *c.values()}, [before, after, downloads])
+    go.click(run, {files, mode, music, even, tuning, fmt, *c.values()}, [before, after, downloads])
 
 MANIFEST = dict(name="Voice Cleaner", short_name="Voice Cleaner", start_url="/", scope="/", display="standalone",
                 description="Offline speech enhancer", theme_color="#6d28d9", background_color="#0b0d14",
