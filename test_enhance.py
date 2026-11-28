@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfilt
 
-from enhance import SR, clarity, decode, peak_eq, process
+from enhance import SR, WIN, clarity, decode, mos, peak_eq, process, tags, tune
 
 rng = np.random.default_rng(0)
 t = np.arange(SR * 12) / SR
@@ -52,4 +52,16 @@ for fmt, codec in {"wav": "pcm_s16le", "flac": "flac", "mp3": "mp3", "opus": "op
     s = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)],
                                   capture_output=True, text=True).stdout)["streams"][0]
     assert out.suffix == f".{fmt}" and s["codec_name"] == codec and s["channels"] == 1, (fmt, s["codec_name"])
+# 6. listening score: clean beats noisy, and tuning returns a grid point (or None with too little speech)
+v9 = voice[:WIN]
+assert mos([v9])[0] > mos([v9 + noise(-25)[:WIN]])[0] + 0.3
+s_, g_, best, base = tune(voice, voice + noise(-30), np.ones(len(voice), bool))
+assert s_ in (1.0, 0.85, 0.7) and g_ in (0, 1.5, 3, 4.5, 6) and best >= base - 1e-6
+assert tune(voice[:SR], voice[:SR], np.ones(SR, bool)) is None
+# 7. sound-event tagger: a played melody reads as music, hiss doesn't
+notes_hz = 440 * 2 ** (np.array([0, 4, 7, 12, 7, 4] * 4) / 12)
+melody = np.concatenate([sum(np.sin(2 * np.pi * f * k * t[:SR // 2]) / k for k in (1, 2, 3)) * np.exp(-3 * t[:SR // 2])
+                         for f in notes_hz]).astype(np.float32) * 0.2
+m_mel, m_hiss = tags(melody).mean(), tags(noise(-20)[:len(melody)]).mean()
+assert m_mel > 0.3 > m_hiss, (m_mel, m_hiss)
 print("all checks passed")

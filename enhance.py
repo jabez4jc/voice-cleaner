@@ -32,7 +32,7 @@ except ImportError:
     sys.modules["librosa"] = _Stub("librosa")
 
 SR = 48000
-MODELS = Path(__file__).parent / "models"  # all three models ship with the app, nothing downloads
+MODELS = Path(__file__).parent / "models"  # all models ship with the app, nothing downloads
 CHUNK, OVERLAP = 60 * SR, SR  # 60 s chunks, 1 s crossfade keeps memory flat on hour-long files
 _model = None
 # Auto mode = these. Manual mode overrides any of them (see app.py for the UI ranges).
@@ -123,6 +123,42 @@ def peak_eq(y, f0, g, q=1.0):
     return lfilter(b, a, y).astype(np.float32)
 
 
+_mos, WIN = None, int(9.01 * SR)  # DNSMOS judges 9.01 s clips
+
+
+def mos(clips):
+    """DNSMOS P.835 overall score (1-5: how listeners would rate it) per 48 kHz clip of WIN samples.
+    No clean reference needed. Clips are level-matched first so a louder candidate doesn't win by volume."""
+    global _mos
+    if _mos is None:
+        import onnxruntime as ort
+        _mos = ort.InferenceSession(str(MODELS / "dnsmos" / "sig_bak_ovr.onnx"), providers=["CPUExecutionProvider"])
+    from scipy.signal import resample_poly
+    b = np.stack([resample_poly(c, 1, 3) for c in clips]).astype(np.float32)
+    b *= 0.05 / (np.sqrt((b ** 2).mean(1, keepdims=True)) + 1e-9)  # -26 dBFS
+    return np.poly1d([-0.06766283, 1.11546468, 0.04602535])(_mos.run(None, {"input_1": b})[0][:, 2])  # Microsoft's calibration
+
+
+def tune(den, x, speech, studio_mode=False, rule_g=0.0):
+    """Auto tuning by listening score: try clarity 0-6 dB x noise strength 100/85/70% on up to 8 speech windows of
+    9 s, keep the best mean DNSMOS. Returns (strength, clarity_db, best, rule_score) or None (no scorer, < 9 s speech).
+    ponytail: 15-point grid; a finer search if users report it lands between steps."""
+    idx = np.flatnonzero(speech)
+    if len(idx) < WIN:
+        return None
+    try:
+        mos([np.zeros(WIN, np.float32) + 1e-3])
+    except Exception:  # onnxruntime missing (e.g. Android): caller falls back to the clarity rule
+        return None
+    segs = [idx[p:p + WIN] for p in np.linspace(0, len(idx) - WIN, min(8, len(idx) // WIN)).astype(int)]
+    d, o = [den[s] for s in segs], [x[s] for s in segs]
+    score = lambda s, g: mos([peak_eq(s * a + (1 - s) * b, 4000, g) if g else s * a + (1 - s) * b
+                              for a, b in zip(d, o)]).mean()
+    grid = {(s, g): score(s, g) for s in ((1.0,) if studio_mode else (1.0, 0.85, 0.7)) for g in (0, 1.5, 3, 4.5, 6)}
+    s, g = max(grid, key=grid.get)
+    return s, g, grid[s, g], grid.get((1.0, rule_g)) or score(1.0, rule_g)
+
+
 def denoise(x, progress=None, atten_db=None):
     model, state = _df()
     out = np.zeros_like(x)
@@ -206,30 +242,47 @@ def filters(o, boost=0.0):
     return ",".join(f) or "anull"
 
 
-def tonality(b, n):
-    """Per 0.1 s frame, 100 Hz-5 kHz: (flatness, peak share). Music is tonal on both: flatness < ~0.05 and
-    > ~20% of the energy in peaks 10 dB above the local (~300 Hz) median, even with noise underneath.
-    Rustle, cable rub, knob crackle and hiss fail at least one (measured on a real camera clip)."""
-    from scipy.ndimage import median_filter
-    hop = SR // 10
-    w = np.hanning(hop).astype(np.float32)
-    flat, peak = [], []
-    for s in range(0, n, 600):  # 60 s at a time; 10 Hz bins: 10..500 = 100 Hz..5 kHz
-        P = np.abs(np.fft.rfft(b[s * hop:min(n, s + 600) * hop].reshape(-1, hop) * w, axis=1))[:, 10:500] ** 2 + 1e-20
-        flat.append(np.exp(np.log(P).mean(1)) / P.mean(1))
-        peak.append((P * (P > 10 * median_filter(P, size=(1, 31), mode="nearest"))).sum(1) / P.sum(1))
-    return np.concatenate(flat), np.concatenate(peak)
+_tagger = None
 
 
-def music_gate(v, b, depth_db=30.0, open_db=6.0, hold_s=1.0, song_db=10.0):
-    """From the voice stem v and music stem b, per sample:
+def tags(x):
+    """Per 0.1 s frame of 48 kHz audio: AudioSet "Music" probability from EfficientAT, a sound-event model trained
+    on AudioSet's ~2M labelled clips. 4 s windows every 1 s; each window's label goes to its centre, so a song start lands where half the window is music.
+    The model needs >= ~4 s of context: 1-2 s windows score every class near 1.0, and per-column outputs of one long
+    pass came out inverted (both measured). ponytail: 4x overlapping windows; a smaller model (mn04) if speed matters."""
+    global _tagger
+    from scipy.signal import resample_poly
+    if _tagger is None:
+        from efficientat.model import get_model
+        from efficientat.preprocess import AugmentMelSTFT
+        m = get_model(width_mult=1.0, head_type="mlp")
+        m.load_state_dict(torch.load(MODELS / "efficientat" / "mn10_as_mAP_471.pt", map_location="cpu"))
+        dev = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
+        _tagger = m.eval().to(dev), AugmentMelSTFT(n_mels=128, sr=32000, win_length=800, hopsize=320, fmax=15000).eval()
+    m, mel = _tagger
+    W, H = 128000, 32000  # at 32 kHz
+    z = np.pad(resample_poly(x, 2, 3).astype(np.float32), W // 2)
+    starts = range(0, max(1, len(z) - W + 1), H)
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(starts), 32):  # batches, so memory stays flat on long files
+            seg = torch.from_numpy(np.stack([z[s:s + W] for s in starts[i:i + 32]]))
+            out.append(torch.sigmoid(m(mel(seg).unsqueeze(1).to(next(m.parameters()).device))[0])[:, 137].cpu())  # AudioSet "Music"
+    p = torch.cat(out).numpy()
+    f = np.arange(len(x) // (SR // 10)) * 0.1 + 0.05
+    return np.interp(f, np.arange(len(p)) * 1.0, p)
+
+
+def music_gate(v, b, mix, depth_db=30.0, hold_s=1.0, song_db=10.0):
+    """From the voice stem v, music stem b and the original mix, per sample:
     gain: mutes b where no music plays, so noise and handling sounds (camera clicks, cable rub, knob crackle)
           the separator put there don't come back in speech-only parts (under music they're masked anyway).
-          Music = clearly above the noise floor, lasting (>60% of 2 s) and tonal (see tonality()).
-    song: 1 where music is within song_db of the voice over ~3 s. There the raw voice stem is used, because the
-          speech cleaner suppresses singing (~12 dB) and the music masks the noise.
-    ponytail: one noise floor for the whole file (5th percentile of 0.1 s levels). A file that's all music can
-    have its quietest passages dipped; per-section floors broke on sustained songs."""
+          Music = the sound-event model hears AudioSet "Music" (> 0.25 averaged over 1 s; speech-only sections
+          stayed < 0.2 and songs 0.3-0.6 on a real event recording).
+    song: 1 where music plays within song_db of the voice over ~3 s: likely singing (the model's "Singing" class
+          stayed < 0.3 on real songs, so it isn't used). There the raw voice stem is used, because the speech cleaner
+          suppresses singing (~12 dB).
+    ponytail: fixed thresholds from one recording; expose them if other material misfires."""
     F = torch.nn.functional
     hop = SR // 10
     n = len(b) // hop
@@ -240,17 +293,10 @@ def music_gate(v, b, depth_db=30.0, open_db=6.0, hold_s=1.0, song_db=10.0):
         p = torch.from_numpy((s[:n * hop].reshape(n, hop) ** 2).mean(1).astype(np.float32))
         return 10 * torch.log10(F.avg_pool1d(p[None, None], frames, 1, frames // 2, count_include_pad=False)[0, 0] + 1e-12)
 
-    lb = level(b, 5)
-    live = lb[lb > -90].numpy()  # ignore digital silence (e.g. a clean intro)
-    floor = np.percentile(live, 5) if len(live) else -90.0
-    on = (lb > floor + open_db).float()
-    # music keeps going; handling bumps, clicks and cable rubs don't: need >60% of the surrounding 2 s
-    on = on * (F.avg_pool1d(on[None, None], 21, 1, 10, count_include_pad=False)[0, 0] > 0.6).float()
-    # and music is tonal; handling noise, rustle and knob crackle are noise-like (mean over 2 s)
-    flat, peak = (torch.from_numpy(a.astype(np.float32)) for a in tonality(b, n))
-    pool2s = lambda z: F.avg_pool1d(z[None, None], 21, 1, 10, count_include_pad=False)[0, 0]
-    tonal = ((pool2s(flat.log()) < np.log(0.05)) & (pool2s(peak) > 0.2)).float()
-    on = on * F.max_pool1d(tonal[None, None], 61, 1, 30)[0, 0]  # ±3 s: stay open through drum fills/breaks
+    pool = lambda z, k: F.avg_pool1d(torch.from_numpy(z[:n].astype(np.float32))[None, None], k, 1, k // 2,
+                                     count_include_pad=False)[0, 0]
+    music = tags(mix)
+    on = (pool(music, 11) > 0.25).float()
     h = int(hold_s * 10) | 1  # stay open through short dips between notes
     on = F.max_pool1d(on[None, None], h, 1, h // 2)[0, 0]
     song = on * (level(b, 31) > level(v, 31) - song_db).float()
@@ -295,19 +341,33 @@ def process(src, out_dir, progress=None, mode="standard", music=None, notes=None
     if music:
         x, backing = separate(x, progress)
     voice = x
-    if mode == "studio":  # generated voice isn't phase-aligned with the original, so no strength blend
-        y = studio(x, progress, o["nfe"], o["lambd"], o["tau"])
+    studio_mode = mode == "studio"
+    if studio_mode:  # generated voice isn't phase-aligned with the original, so no strength blend
+        den = studio(x, progress, o["nfe"], o["lambd"], o["tau"])
     else:
-        y = o["strength"] * denoise(x, progress, o["atten_db"]) + (1 - o["strength"]) * x
+        den = denoise(x, progress, o["atten_db"])
     song = None
     if music == "keep":  # music skips the speech cleaner; muted where none plays
         depth = (30 if o["atten_db"] is None else min(30, o["atten_db"])) * o["strength"]
-        gain, song = music_gate(voice, backing, depth)
-    if o["presence"] is None:  # auto clarity: judged on speech only, applied to the cleaned voice only,
-        g = clarity(y if song is None else y[song < 0.5])  # so music and singing keep their own tone
-        y = peak_eq(y, 4000, g) if g else y
-        if notes is not None and g:
-            notes.append(f"Added {g:g} dB of clarity: the voice sounded dull")
+        gain, song = music_gate(voice, backing, orig, depth)
+    g = 0
+    if o["presence"] is None:  # auto: judged on speech only, applied to the cleaned voice only,
+        speech = np.ones(len(den), bool) if song is None else song < 0.5  # so music and singing keep their tone
+        rule = clarity(den[speech])
+        if progress:
+            progress(0.99, desc="Tuning by listening score")
+        t = tune(den, x, speech, studio_mode, rule)
+        if t:
+            o["strength"], g, best, base = t
+            if notes is not None:
+                notes.append(f"Tuned by listening score: clarity +{g:g} dB, noise reduction {o['strength']:.0%} "
+                             f"(predicted quality {best:.2f} of 5; the fixed rule's +{rule:g} dB scored {base:.2f})")
+        else:
+            g = rule
+            if notes is not None and g:
+                notes.append(f"Added {g:g} dB of clarity: the voice sounded dull")
+    y = den if studio_mode else o["strength"] * den + (1 - o["strength"]) * x
+    y = peak_eq(y, 4000, g) if g else y
     if music == "keep":
         y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner
         y = y + o["music_level"] * backing * gain

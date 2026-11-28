@@ -42,7 +42,7 @@ On a phone, start with **Standard** mode. Phones have no GPU support here, so ev
 3. Under **Save audio as**, pick the file type for audio files (see below). Then tap **✨ Enhance**. On a phone the button stays at the bottom of the screen as you scroll.
 4. Compare the result with the **Before** and **After** players. The players show the first file of the batch. Then download from **Download cleaned files**.
 
-While it works, short notes pop up when Voice Cleaner makes an automatic decision about a file. For example: "Used the left channel only: it is 9 dB cleaner than the other" or "Added 3.5 dB of clarity: the voice sounded dull".
+While it works, short notes pop up when Voice Cleaner makes an automatic decision about a file. For example: "Used the left channel only: it is 9 dB cleaner than the other" or "Tuned by listening score: clarity +3 dB, noise reduction 100%".
 
 | Your file | Mode | Music and songs | Even out | Tuning |
 |---|---|---|---|---|
@@ -64,7 +64,10 @@ Video files come back as video. The picture isn't re‑encoded, so quality and s
 ### Automatic decisions
 
 - **Stereo channels.** If a recording has two different mics, one on each side (for example a lapel mic on one side and the camera mic on the other), Voice Cleaner uses only the cleaner side when it's clearly cleaner. It does the same when one side is polarity‑flipped, because mixing the two would cancel the sound. Normal stereo is mixed as usual. To choose yourself, use **Stereo channels** in Manual.
-- **Clarity (Auto tuning only).** Voice Cleaner measures how bright the cleaned voice is and adds up to 6 dB of clarity around 4 kHz if it sounds dull. It never makes a voice duller, and it boosts less on audio that's already heavily compressed. With Keep music, it judges and boosts the speech only, so music and singing keep their own tone. Presets and Manual use the **Clarity** slider instead.
+- **Self‑tuning (Auto tuning only).** Voice Cleaner tries 15 combinations of clarity (0 to 6 dB around 4 kHz) and noise‑reduction strength (100, 85 or 70 %; Studio tries clarity only) on up to eight 9‑second stretches of speech. A listening‑score model (DNSMOS) predicts how people would rate each combination, and the best one is used for the whole file. This adds about 20 seconds per file. With Keep music, only the speech is scored and changed, so music and singing keep their own tone. The note shows the chosen settings and the predicted score out of 5.
+  - The score predicts what listeners would say, but it doesn't replace them, so trust your ears if they disagree.
+  - If the scorer isn't installed (Android, for now), a fixed rule measures how bright the voice is and adds clarity if it sounds dull.
+  - Presets and Manual use the **Clarity** and **Noise reduction** sliders instead.
 
 ## 4. Mode
 
@@ -87,7 +90,7 @@ In **Keep music** mode:
 
 - The voice is split from the music and cleaned on its own. The music is added back at its original level, which you can change with **Music level** in Manual.
 - **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
-- **Noise isn't allowed back in through the music track.** Something only counts as music if it lasts and has musical pitch. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
+- **Noise isn't allowed back in through the music track.** A sound‑event model trained on millions of labelled clips listens for music, about once a second. The music track only plays where it hears music, so it opens when a song starts, not before. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
 
 ## 6. Even out speech and music levels
 
@@ -102,7 +105,7 @@ In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goe
 
 | Tuning | What it does |
 |---|---|
-| **Auto** | Recommended settings: full noise removal, 70 Hz rumble cut, automatic clarity, −16 LUFS loudness, −1.5 dB peak ceiling. |
+| **Auto** | Recommended settings: noise removal and clarity tuned per file by listening score, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
 | **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and adds light compression so speech, music and songs sit together. |
 | **Podcast** | Warm and clear, moderate compression, −16 LUFS. |
 | **YouTube** | Brighter and more compressed, so it's louder and punchier: −14 LUFS. |
@@ -186,6 +189,7 @@ The command line uses Auto settings with No music. The last argument picks the a
 
 - A click that lands exactly on a word in a speech section isn't repaired.
 - Handling noise during a song stays in, though the music mostly covers it.
-- In Keep music, a music sting shorter than about 2 seconds inside a speech section may be muted.
+- In Keep music, a music sting shorter than about 2 seconds inside a speech section may be muted, and a song can start up to about a second late or early.
+- A pause of a few seconds between songs is treated as no music, so anything in the music track there is muted.
 - On a file that is all music, the quietest passages can be dipped. Use No music or Remove music for those.
 - Studio mode is generative and may slightly change the character of a voice.

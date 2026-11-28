@@ -5,6 +5,7 @@ gradio>=5
 demucs==4.0.1
 numpy
 scipy
+onnxruntime  # DNSMOS listening score for auto tuning; without it, auto falls back to the clarity rule
 # Studio mode (resemble-enhance itself is installed with --no-deps by start.command)
 omegaconf
 rich
