@@ -11,7 +11,7 @@ pkg update -y
 pkg install -y python python-pip python-torch python-torchaudio python-numpy python-scipy python-pillow \
   python-pandas matplotlib ffmpeg git git-lfs rust build-essential binutils libsndfile
 
-git lfs install --local && git lfs pull   # the three models (about 770 MB)
+git lfs install --local && git lfs pull   # the models (about 920 MB)
 
 # Venv on top of Termux's site-packages so pip reuses torch/numpy instead of trying to build them.
 python -m venv --system-site-packages .venv-android
@@ -24,6 +24,8 @@ $PIP install --no-binary deepfilterlib deepfilterlib==0.5.6
 $PIP install --no-deps deepfilternet==0.5.6 demucs==4.0.1 resemble-enhance==0.0.1
 $PIP install "gradio>=5" loguru appdirs packaging requests julius einops openunmix dora-search pyyaml tqdm \
   omegaconf rich soundfile celluloid ptflops tabulate
+# Whisper word check (tiktoken builds with Rust). numba has no Android build; enhance.py stubs it. Optional: Auto skips it if this fails.
+$PIP install --no-deps openai-whisper && $PIP install tiktoken more-itertools regex || echo "Whisper check unavailable; continuing"
 
 # 'vc' starts the server, keeps the phone awake while it works, and opens the app in Chrome.
 cat > "$PREFIX/bin/vc" <<EOF

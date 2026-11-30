@@ -2,7 +2,7 @@
 
 Offline speech enhancement for audio and video files. Voice Cleaner removes background noise, hum, hiss, room echo and handling noise, separates or keeps music, evens out levels and delivers loudness‑normalized output. It all happens on your own computer or Android phone, in a modern web app you can install to your home screen.
 
-Nothing is uploaded and nothing is downloaded at run time. **All five AI models are in this repository** (`models/`, stored with Git LFS).
+Nothing is uploaded and nothing is downloaded at run time. **All seven AI models are in this repository** (`models/`, stored with Git LFS).
 
 ## Features
 
@@ -11,7 +11,7 @@ Nothing is uploaded and nothing is downloaded at run time. **All five AI models 
   - **Studio**: [Resemble Enhance](https://github.com/resemble-ai/resemble-enhance). It's generative: it rebuilds muffled, thin or echoey voices with studio clarity. It's slower.
 - **Music and songs** ([Demucs htdemucs](https://github.com/facebookresearch/demucs))
   - **Remove music:** only the voice is left.
-  - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing isn't touched, and camera clicks or handling noise that sit between words get muted. A sound‑event model ([EfficientAT](https://github.com/fschmid56/EfficientAT), trained on Google's AudioSet) decides where music is really playing, so the music track opens when the song starts, not seconds before.
+  - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing isn't touched, and camera clicks or handling noise that sit between words get muted. A sound‑event model ([EfficientAT](https://github.com/fschmid56/EfficientAT), trained on Google's AudioSet) decides where music is really playing, so the music track opens when the song starts, not seconds before. An optional **Remove camera and tripod clicks during songs** setting finds sharp mechanical clicks under the music and repairs only those few milliseconds.
 - **Even out speech and music levels:** quiet talking is raised and loud songs are lowered. The leveler works section by section, ignores pauses and never pumps the noise floor.
 - **Tuning**
   - Auto, plus "Auto — mixed speech & music".
@@ -19,7 +19,10 @@ Nothing is uploaded and nothing is downloaded at run time. **All five AI models 
   - A full Manual panel: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
 - **Automatic decisions per file**
   - **Stereo channel picking:** when the two sides are different mics, only the cleaner one is used. Polarity‑flipped stereo is caught too.
-  - **Self‑tuning by listening score:** [DNSMOS](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS), a model that predicts how listeners would rate speech, scores 15 combinations of clarity (0–6 dB) and noise‑reduction strength on up to 8 speech windows of 9 s each. The best combination is used. With Keep music, only the speech is scored and changed. If the scorer isn't installed, a fixed brightness rule sets the clarity instead.
+  - **Self‑tuning by three listening models**, on the speech only:
+    - [DNSMOS](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS) predicts how listeners would rate the speech and picks the noise‑reduction strength.
+    - [Whisper](https://github.com/openai/whisper) (base) checks that the words stay clear. It transcribes the uncleaned voice and lowers the strength if cleaning makes those words less recognizable.
+    - [NISQA](https://github.com/gabrielmittag/NISQA) rates tone naturalness ("coloration"). It picks how strongly to EQ the voice toward the standard speech spectrum (ANSI S3.5), which fixes boxy, hollow, boomy, shrill or muffled voices.
 - **Broadcast‑safe output:** an exact LUFS target (−16 by default) and a true‑peak limiter, so nothing clips.
 - **Choice of format:** audio is saved as WAV, FLAC, MP3 or Opus.
 - **Video in, video out:** the picture is copied untouched and only the audio is replaced. Batch processing works for any number of files.
@@ -35,7 +38,7 @@ Nothing is uploaded and nothing is downloaded at run time. **All five AI models 
    ```bash
    git lfs install
    ```
-2. Clone the repository. This pulls the models, about 770 MB:
+2. Clone the repository. This pulls the models, about 920 MB:
    ```bash
    git clone https://github.com/jabez4jc/voice-cleaner.git
    ```
@@ -93,8 +96,10 @@ The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and ge
 decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
   └─ [music] Demucs → voice stem + music stem
         └─ DeepFilterNet3 (Standard) or Resemble Enhance (Studio) on the voice
-              └─ [auto] DNSMOS scores clarity × noise‑strength candidates on speech; best is applied to the voice
+              └─ [auto] DNSMOS picks noise strength → Whisper lowers it if the words blur
+              └─ [auto] EQ toward the standard speech spectrum, strength picked by NISQA
               └─ [keep music] music gate (EfficientAT hears "Music") + untouched singing
+                    └─ [optional] click repair during songs
                     └─ [even out] section leveler
                           └─ EQ / de‑ess / compressor → gain to LUFS target → 4× true‑peak limiter
                                 └─ remux into the original video (picture copied)
@@ -107,7 +112,7 @@ decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
 | `app.py` | The browser UI (Gradio) |
 | `enhance.py` | The processing pipeline, also usable from the command line |
 | `start.command` | One‑click installer and launcher for macOS |
-| `test_enhance.py` | Self‑check for channel picking, clarity, formats, the listening score and the music detector: `.venv/bin/python test_enhance.py` |
+| `test_enhance.py` | Self‑check for channel picking, tone matching, formats, the scoring models, the music detector and the declicker: `.venv/bin/python test_enhance.py` |
 | `install-android.sh` | Installer for Android (Termux); adds the `vc` command |
 | `assets/` | App icon and stylesheet |
 | `models/DeepFilterNet3/` | Standard‑mode noise removal model (8 MB) |
@@ -116,6 +121,9 @@ decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
 | `models/efficientat/` | Music detector, EfficientAT mn10 trained on AudioSet (20 MB) |
 | `efficientat/` | The detector's network code, from the EfficientAT repo (MIT) |
 | `models/dnsmos/` | Listening‑score model for auto tuning, DNSMOS P.835 (1 MB) |
+| `models/whisper/` | Speech recognizer for the word‑clarity check, Whisper base (140 MB) |
+| `models/nisqa/` | Tone‑quality model for auto tone, NISQA (1 MB) |
+| `nisqa/` | NISQA's network code, from the NISQA repo (MIT) |
 | `USER_GUIDE.md` | How to use every option |
 
 ## Model licenses
@@ -129,6 +137,10 @@ The bundled models are redistributed under their original licenses:
 | Resemble Enhance | MIT | https://github.com/resemble-ai/resemble-enhance |
 | EfficientAT mn10 | MIT | https://github.com/fschmid56/EfficientAT |
 | DNSMOS P.835 (`sig_bak_ovr.onnx`) | CC‑BY‑4.0, © Microsoft | https://github.com/microsoft/DNS-Challenge |
+| Whisper base | MIT | https://github.com/openai/whisper |
+| NISQA (`nisqa.tar`) | **CC BY‑NC‑SA 4.0: non‑commercial use only**, © Gabriel Mittag, Quality and Usability Lab | https://github.com/gabrielmittag/NISQA |
+
+> NISQA's weights forbid commercial use. To use Voice Cleaner commercially, delete `models/nisqa/`. Auto then uses the gentle tone correction without scoring.
 
 ## Documentation
 

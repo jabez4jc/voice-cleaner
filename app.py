@@ -77,6 +77,8 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                              info="Keep music cleans only the voice and leaves music and singing as they are. Speech-only files: No music (faster).")
             even = gr.Checkbox(value=False, label="Even out speech and music levels",
                                info="Turns quiet talking up and loud songs down")
+            declick = gr.Checkbox(value=False, label="Remove camera and tripod clicks during songs",
+                                  info="With Keep music: repairs sharp clicks from handling the camera or tripod")
             step(3, "Tuning", "Auto suits most files. Presets and Manual open the settings.")
             tuning = gr.Radio([*AUTO, *PRESETS, "Manual"], value="Auto", show_label=False, container=False,
                               elem_classes="chips")
@@ -133,7 +135,7 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
         else:
             opts = manual_opts({k: v[comp] for k, comp in c.items()})
             opts["level"] = opts["level"] if v[even] else 0
-        opts["fmt"] = v[fmt].lower()
+        opts["fmt"], opts["declick"] = v[fmt].lower(), v[declick]
         results, first = [], None
         for i, f in enumerate(v[files]):
             progress(0, desc=f"File {i + 1}/{len(v[files])}: {Path(f).name}")
@@ -167,7 +169,7 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
                 + [gr.update(interactive=MODES[m] == "studio")] * 3,
                 mode, [c["strength"], c["atten"], c["nfe"], c["lambd"], c["tau"]])
     c["normalize"].change(lambda n: gr.update(interactive=n), c["normalize"], c["loudness"])
-    go.click(run, {files, mode, music, even, tuning, fmt, *c.values()}, [before, after, downloads])
+    go.click(run, {files, mode, music, even, declick, tuning, fmt, *c.values()}, [before, after, downloads])
 
 MANIFEST = dict(name="Voice Cleaner", short_name="Voice Cleaner", start_url="/", scope="/", display="standalone",
                 description="Offline speech enhancer", theme_color="#6d28d9", background_color="#0b0d14",

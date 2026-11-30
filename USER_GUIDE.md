@@ -42,7 +42,7 @@ On a phone, start with **Standard** mode. Phones have no GPU support here, so ev
 3. Under **Save audio as**, pick the file type for audio files (see below). Then tap **✨ Enhance**. On a phone the button stays at the bottom of the screen as you scroll.
 4. Compare the result with the **Before** and **After** players. The players show the first file of the batch. Then download from **Download cleaned files**.
 
-While it works, short notes pop up when Voice Cleaner makes an automatic decision about a file. For example: "Used the left channel only: it is 9 dB cleaner than the other" or "Tuned by listening score: clarity +3 dB, noise reduction 100%".
+While it works, short notes pop up when Voice Cleaner makes an automatic decision about a file. For example: "Used the left channel only: it is 9 dB cleaner than the other" or "Lowered noise reduction to 85%: at 100% the speech recognizer found the words getting blurry".
 
 | Your file | Mode | Music and songs | Even out | Tuning |
 |---|---|---|---|---|
@@ -64,9 +64,13 @@ Video files come back as video. The picture isn't re‑encoded, so quality and s
 ### Automatic decisions
 
 - **Stereo channels.** If a recording has two different mics, one on each side (for example a lapel mic on one side and the camera mic on the other), Voice Cleaner uses only the cleaner side when it's clearly cleaner. It does the same when one side is polarity‑flipped, because mixing the two would cancel the sound. Normal stereo is mixed as usual. To choose yourself, use **Stereo channels** in Manual.
-- **Self‑tuning (Auto tuning only).** Voice Cleaner tries 15 combinations of clarity (0 to 6 dB around 4 kHz) and noise‑reduction strength (100, 85 or 70 %; Studio tries clarity only) on up to eight 9‑second stretches of speech. A listening‑score model (DNSMOS) predicts how people would rate each combination, and the best one is used for the whole file. This adds about 20 seconds per file. With Keep music, only the speech is scored and changed, so music and singing keep their own tone. The note shows the chosen settings and the predicted score out of 5.
+- **Self‑tuning (Auto tuning only).** Three models listen to the speech and set it up for each file. This adds about a minute per file. With Keep music, only the speech is scored and changed, so music and singing keep their own tone. Notes show what was chosen.
+  - **Noise‑reduction strength.** A listening‑score model (DNSMOS) rates 100, 85 and 70 % on up to eight 9‑second stretches of speech and picks the best.
+  - **Words stay clear.** A speech recognizer (Whisper) writes down what is said in up to six 30‑second stretches of the uncleaned voice. It then checks how clearly each strength still carries those same words. If strong cleaning blurs them, as when "hope" starts to sound like "fall", Auto steps the strength down.
+  - **Natural tone.** Auto compares the voice with the standard spectrum of normal speech and builds an EQ that fills a hollow midrange and trims boom and shrillness, at gentle, medium or full strength. A tone‑quality model (NISQA) rates how natural each version sounds and keeps the best. A stronger one has to win clearly. This fixes the boxy "speaking into a cup" sound of a camera mic in a hall, as well as muffled voices.
+  - Studio mode uses the tone step only.
   - The score predicts what listeners would say, but it doesn't replace them, so trust your ears if they disagree.
-  - If the scorer isn't installed (Android, for now), a fixed rule measures how bright the voice is and adds clarity if it sounds dull.
+  - If a model isn't installed, its step is skipped. Without the tone model, the gentle tone correction is used.
   - Presets and Manual use the **Clarity** and **Noise reduction** sliders instead.
 
 ## 4. Mode
@@ -92,6 +96,8 @@ In **Keep music** mode:
 - **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
 - **Noise isn't allowed back in through the music track.** A sound‑event model trained on millions of labelled clips listens for music, about once a second. The music track only plays where it hears music, so it opens when a song starts, not before. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
 
+- **Remove camera and tripod clicks during songs** (optional, off by default). Tick it if you hear clicks from someone adjusting the camera or tripod while a song plays. It finds clicks that are far sharper than anything in the music, and repairs only the 50 ms around each one, so the rest of the song isn't touched. A note says how many it repaired.
+
 ## 6. Even out speech and music levels
 
 Tick this when the talking is much quieter than the songs, which is common when one camera records both. Quiet talking is raised and loud songs are lowered so everything plays at a similar volume.
@@ -105,7 +111,7 @@ In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goe
 
 | Tuning | What it does |
 |---|---|
-| **Auto** | Recommended settings: noise removal and clarity tuned per file by listening score, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
+| **Auto** | Recommended settings: noise removal and tone tuned per file by listening and speech‑recognition models, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
 | **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and adds light compression so speech, music and songs sit together. |
 | **Podcast** | Warm and clear, moderate compression, −16 LUFS. |
 | **YouTube** | Brighter and more compressed, so it's louder and punchier: −14 LUFS. |
@@ -188,7 +194,7 @@ The command line uses Auto settings with No music. The last argument picks the a
 ## 12. Known limits
 
 - A click that lands exactly on a word in a speech section isn't repaired.
-- Handling noise during a song stays in, though the music mostly covers it.
+- Handling noise during a song stays in, though the music mostly covers it. **Remove camera and tripod clicks during songs** fixes sharp clicks only: a soft knock or a slow creak blends into the music and stays.
 - In Keep music, a music sting shorter than about 2 seconds inside a speech section may be muted, and a song can start up to about a second late or early.
 - A pause of a few seconds between songs is treated as no music, so anything in the music track there is muted.
 - On a file that is all music, the quietest passages can be dipped. Use No music or Remove music for those.
