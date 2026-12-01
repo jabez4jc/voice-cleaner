@@ -211,6 +211,7 @@ def tune(den, x, speech):
 
 _asr = None
 WORD_LOSS = 0.5  # ponytail: max drop in Whisper log-prob per word token; 100% cleaning lost 0.9 on a hall recording
+SONG_CUT_DB = 20  # cleaner cap on singing, picked by ear: 20 dB drops crowd ~6 dB net; 30 starts to thin long notes
 
 
 def word_loss(den, x, speech, strengths):
@@ -370,7 +371,7 @@ def music_gate(v, b, mix, depth_db=30.0, hold_s=1.0, song_db=10.0):
           Music = the sound-event model hears AudioSet "Music" (> 0.25 averaged over 1 s; speech-only sections
           stayed < 0.2 and songs 0.3-0.6 on a real event recording).
     song: 1 where music plays within song_db of the voice over ~3 s: likely singing (the model's "Singing" class
-          stayed < 0.3 on real songs, so it isn't used). There the raw voice stem is used, because the speech cleaner
+          stayed < 0.3 on real songs, so it isn't used). There the voice gets a capped noise cut, because the full speech cleaner
           suppresses singing (~12 dB).
     ponytail: fixed thresholds from one recording; expose them if other material misfires."""
     F = torch.nn.functional
@@ -487,7 +488,11 @@ def process(src, out_dir, progress=None, mode="standard", music=None, notes=None
                 f"bass {tone[0]:+.0f} dB, treble {tone[BANDS >= 5000].min():+.0f} dB")
         y = eq(y, tone)
     if music == "keep":
-        y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner
+        if song.max() > 0.5:  # singing: the speech cleaner capped (full strength eats the singing),
+            on = song > 0.5   # then raised back to the raw stem's level, so the crowd drops but the singing doesn't
+            sung = denoise(voice, None, SONG_CUT_DB)
+            sung *= min(4.0, np.sqrt((voice[on] ** 2).mean() / ((sung[on] ** 2).mean() + 1e-12)))
+            y = song * sung + (1 - song) * y
         y = y + o["music_level"] * backing * gain
         if o["declick"]:
             y, n = declick(y, orig, song)

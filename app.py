@@ -74,7 +74,7 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
             mode = gr.Radio(list(MODES), value=list(MODES)[0], label="Mode",
                             info="Standard removes noise fast. Studio also fixes echo and muffled or thin voices, but is slower.")
             music = gr.Radio(list(MUSIC), value="No music", label="Music and songs",
-                             info="Keep music cleans only the voice and leaves music and singing as they are. Speech-only files: No music (faster).")
+                             info="Keep music cleans the voice, lightly cleans singing and leaves the music as it is. Speech-only files: No music (faster).")
             even = gr.Checkbox(value=False, label="Even out speech and music levels",
                                info="Turns quiet talking up and loud songs down")
             declick = gr.Checkbox(value=False, label="Remove camera and tripod clicks during songs",

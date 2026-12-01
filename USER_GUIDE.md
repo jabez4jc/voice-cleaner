@@ -93,7 +93,7 @@ Try Standard first. Use Studio when the voice itself sounds bad, not just the ba
 In **Keep music** mode:
 
 - The voice is split from the music and cleaned on its own. The music is added back at its original level, which you can change with **Music level** in Manual.
-- **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
+- **Singing gets a light touch.** Full noise removal would treat singing as noise, so wherever music is playing the vocals get a capped noise cut and are raised back to their own level. Congregation noise drops about 6 dB and the singing stays full.
 - **Noise isn't allowed back in through the music track.** A sound‑event model trained on millions of labelled clips listens for music, about once a second. The music track only plays where it hears music, so it opens when a song starts, not before. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
 
 - **Remove camera and tripod clicks during songs** (optional, off by default). Tick it if you hear clicks from someone adjusting the camera or tripod while a song plays. It finds clicks that are far sharper than anything in the music, and repairs only the 50 ms around each one, so the rest of the song isn't touched. A note says how many it repaired.
