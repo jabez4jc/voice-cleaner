@@ -11,7 +11,7 @@ Nothing is uploaded and nothing is downloaded at run time. **All seven AI models
   - **Studio**: [Resemble Enhance](https://github.com/resemble-ai/resemble-enhance). It's generative: it rebuilds muffled, thin or echoey voices with studio clarity. It's slower.
 - **Music and songs** ([Demucs htdemucs](https://github.com/facebookresearch/demucs))
   - **Remove music:** only the voice is left.
-  - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing gets only a light noise cut (so the congregation drops without thinning the voice), and camera clicks or handling noise that sit between words get muted. A sound‑event model ([EfficientAT](https://github.com/fschmid56/EfficientAT), trained on Google's AudioSet) decides where music is really playing, so the music track opens when the song starts, not seconds before. An optional **Remove camera and tripod clicks during songs** setting finds sharp mechanical clicks under the music and repairs only those few milliseconds.
+  - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing isn't touched, and camera clicks or handling noise that sit between words get muted. A sound‑event model ([EfficientAT](https://github.com/fschmid56/EfficientAT), trained on Google's AudioSet) decides where music is really playing, so the music track opens when the song starts, not seconds before. An optional **Remove camera and tripod clicks during songs** setting finds sharp mechanical clicks under the music and repairs only those few milliseconds.
 - **Even out speech and music levels:** quiet talking is raised and loud songs are lowered. The leveler works section by section, ignores pauses and never pumps the noise floor.
 - **Tuning**
   - Auto, plus "Auto — mixed speech & music".
@@ -98,7 +98,7 @@ decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
         └─ DeepFilterNet3 (Standard) or Resemble Enhance (Studio) on the voice
               └─ [auto] DNSMOS picks noise strength → Whisper lowers it if the words blur
               └─ [auto] EQ toward the standard speech spectrum, strength picked by NISQA
-              └─ [keep music] music gate (EfficientAT hears "Music") + singing: cleaner capped at 20 dB, level restored
+              └─ [keep music] music gate (EfficientAT hears "Music") + untouched singing
                     └─ [optional] click repair during songs
                     └─ [even out] section leveler
                           └─ EQ / de‑ess / compressor → gain to LUFS target → 4× true‑peak limiter

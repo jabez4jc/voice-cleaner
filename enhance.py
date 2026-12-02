@@ -1,5 +1,5 @@
 """Offline speech cleanup: ffmpeg decode -> DeepFilterNet3 -> loudness normalize -> remux into video."""
-import json, subprocess, sys, tempfile, types
+import json, random, subprocess, sys, tempfile, types
 from pathlib import Path
 
 import numpy as np
@@ -194,7 +194,7 @@ def mos(clips):
 
 
 def tune(den, x, speech):
-    """Auto noise strength by listening score: 100/85/70% on up to 8 speech windows of 9 s, keep the best mean DNSMOS.
+    """Auto noise strength by listening score: 100/85% on up to 8 speech windows of 9 s, keep the best mean DNSMOS.
     Returns (strength, score) or None (no scorer, < 9 s speech)."""
     idx = np.flatnonzero(speech)
     if len(idx) < WIN:
@@ -204,14 +204,14 @@ def tune(den, x, speech):
     except Exception:  # onnxruntime missing (e.g. Android): keep full strength
         return None
     segs = [idx[p:p + WIN] for p in np.linspace(0, len(idx) - WIN, min(8, len(idx) // WIN)).astype(int)]
-    grid = {s: mos([s * den[i] + (1 - s) * x[i] for i in segs]).mean() for s in (1.0, 0.85, 0.7)}
+    grid = {s: mos([s * den[i] + (1 - s) * x[i] for i in segs]).mean() for s in STRENGTHS}
     s = max(grid, key=grid.get)
     return s, grid[s]
 
 
 _asr = None
+STRENGTHS = (1.0, 0.85)  # auto never goes below 85%: at 70% the noise between words sat only 26 dB down, picked by ear
 WORD_LOSS = 0.5  # ponytail: max drop in Whisper log-prob per word token; 100% cleaning lost 0.9 on a hall recording
-SONG_CUT_DB = 20  # cleaner cap on singing, picked by ear: 20 dB drops crowd ~6 dB net; 30 starts to thin long notes
 
 
 def word_loss(den, x, speech, strengths):
@@ -300,6 +300,7 @@ def separate(x, progress=None):
     model = get_model("htdemucs").eval()
     device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
     wav = resample(torch.from_numpy(x), SR, model.samplerate).expand(2, -1)  # model wants stereo
+    random.seed(0)  # demucs shifts the input by a random offset; fixed so every run gives the same result
     with torch.no_grad():
         stems = apply_model(model, wav[None], device=device, split=True, overlap=0.25, progress=False)[0]
     y = resample(stems[model.sources.index("vocals")].mean(0).cpu(), model.samplerate, SR).numpy()
@@ -371,7 +372,7 @@ def music_gate(v, b, mix, depth_db=30.0, hold_s=1.0, song_db=10.0):
           Music = the sound-event model hears AudioSet "Music" (> 0.25 averaged over 1 s; speech-only sections
           stayed < 0.2 and songs 0.3-0.6 on a real event recording).
     song: 1 where music plays within song_db of the voice over ~3 s: likely singing (the model's "Singing" class
-          stayed < 0.3 on real songs, so it isn't used). There the voice gets a capped noise cut, because the full speech cleaner
+          stayed < 0.3 on real songs, so it isn't used). There the raw voice stem is used, because the speech cleaner
           suppresses singing (~12 dB).
     ponytail: fixed thresholds from one recording; expose them if other material misfires."""
     F = torch.nn.functional
@@ -472,9 +473,9 @@ def process(src, out_dir, progress=None, mode="standard", music=None, notes=None
         if t:
             o["strength"] = t[0]
             say(f"Noise reduction {t[0]:.0%}, picked by listening score (predicted quality {t[1]:.2f} of 5)")
-        loss = None if studio_mode else word_loss(den, x, speech, (1.0, 0.85, 0.7))
+        loss = None if studio_mode else word_loss(den, x, speech, STRENGTHS)
         if loss:
-            s = next((s for s in (1.0, 0.85, 0.7) if s <= o["strength"] and loss[s] < WORD_LOSS), 0.7)
+            s = next((s for s in STRENGTHS if s <= o["strength"] and loss[s] < WORD_LOSS), STRENGTHS[-1])
             if s < o["strength"]:
                 say(f"Lowered noise reduction to {s:.0%}: at {o['strength']:.0%} the speech recognizer found the words "
                     f"getting blurry")
@@ -488,11 +489,7 @@ def process(src, out_dir, progress=None, mode="standard", music=None, notes=None
                 f"bass {tone[0]:+.0f} dB, treble {tone[BANDS >= 5000].min():+.0f} dB")
         y = eq(y, tone)
     if music == "keep":
-        if song.max() > 0.5:  # singing: the speech cleaner capped (full strength eats the singing),
-            on = song > 0.5   # then raised back to the raw stem's level, so the crowd drops but the singing doesn't
-            sung = denoise(voice, None, SONG_CUT_DB)
-            sung *= min(4.0, np.sqrt((voice[on] ** 2).mean() / ((sung[on] ** 2).mean() + 1e-12)))
-            y = song * sung + (1 - song) * y
+        y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner
         y = y + o["music_level"] * backing * gain
         if o["declick"]:
             y, n = declick(y, orig, song)

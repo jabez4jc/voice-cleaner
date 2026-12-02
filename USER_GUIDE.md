@@ -65,7 +65,7 @@ Video files come back as video. The picture isn't re‑encoded, so quality and s
 
 - **Stereo channels.** If a recording has two different mics, one on each side (for example a lapel mic on one side and the camera mic on the other), Voice Cleaner uses only the cleaner side when it's clearly cleaner. It does the same when one side is polarity‑flipped, because mixing the two would cancel the sound. Normal stereo is mixed as usual. To choose yourself, use **Stereo channels** in Manual.
 - **Self‑tuning (Auto tuning only).** Three models listen to the speech and set it up for each file. This adds about a minute per file. With Keep music, only the speech is scored and changed, so music and singing keep their own tone. Notes show what was chosen.
-  - **Noise‑reduction strength.** A listening‑score model (DNSMOS) rates 100, 85 and 70 % on up to eight 9‑second stretches of speech and picks the best.
+  - **Noise‑reduction strength.** A listening‑score model (DNSMOS) rates 100 and 85 % on up to eight 9‑second stretches of speech and picks the best.
   - **Words stay clear.** A speech recognizer (Whisper) writes down what is said in up to six 30‑second stretches of the uncleaned voice. It then checks how clearly each strength still carries those same words. If strong cleaning blurs them, as when "hope" starts to sound like "fall", Auto steps the strength down.
   - **Natural tone.** Auto compares the voice with the standard spectrum of normal speech and builds an EQ that fills a hollow midrange and trims boom and shrillness, at gentle, medium or full strength. A tone‑quality model (NISQA) rates how natural each version sounds and keeps the best. A stronger one has to win clearly. This fixes the boxy "speaking into a cup" sound of a camera mic in a hall, as well as muffled voices.
   - Studio mode uses the tone step only.
@@ -93,7 +93,7 @@ Try Standard first. Use Studio when the voice itself sounds bad, not just the ba
 In **Keep music** mode:
 
 - The voice is split from the music and cleaned on its own. The music is added back at its original level, which you can change with **Music level** in Manual.
-- **Singing gets a light touch.** Full noise removal would treat singing as noise, so wherever music is playing the vocals get a capped noise cut and are raised back to their own level. Congregation noise drops about 6 dB and the singing stays full.
+- **Singing is left untouched.** Noise removal would treat singing as noise, so wherever music is playing, the vocals bypass the cleaner.
 - **Noise isn't allowed back in through the music track.** A sound‑event model trained on millions of labelled clips listens for music, about once a second. The music track only plays where it hears music, so it opens when a song starts, not before. Camera clicks, cable rubs, mic‑handling and volume‑knob noise during talking are muted.
 
 - **Remove camera and tripod clicks during songs** (optional, off by default). Tick it if you hear clicks from someone adjusting the camera or tripod while a song plays. It finds clicks that are far sharper than anything in the music, and repairs only the 50 ms around each one, so the rest of the song isn't touched. A note says how many it repaired.
