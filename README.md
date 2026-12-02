@@ -90,6 +90,22 @@ Processing uses an NVIDIA GPU (CUDA) or Apple GPU (MPS) when one is available, a
 
 The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out in the chosen format (WAV by default).
 
+## For AI agents (MCP)
+
+`mcp_server.py` lets an AI agent on this machine clean files by path, fully offline. Add it to Claude Code (or any MCP client) from the project folder:
+
+```bash
+claude mcp add voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
+```
+
+It has one tool, `clean_files(paths, preset, out_dir, fmt)`:
+
+- `paths`: files and/or folders, in bulk. A folder means every audio and video file directly in it; earlier `_enhanced` outputs are skipped.
+- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's two Auto buttons, so `mixed` keeps music and singing, evens levels and removes camera clicks during songs.
+- `out_dir`: where to write; defaults to each file's own folder.
+
+It returns each output path with what auto tuning chose, and keeps going if one file fails. A 10‑minute video takes about 1.5–2 minutes, so the tool reports progress as it goes. If your agent gives up on long calls, raise its tool timeout (Claude Code: `MCP_TOOL_TIMEOUT` in milliseconds).
+
 ## How it works
 
 ```
@@ -111,6 +127,7 @@ decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
 |---|---|
 | `app.py` | The browser UI (Gradio) |
 | `enhance.py` | The processing pipeline, also usable from the command line |
+| `mcp_server.py` | MCP server so AI agents on this machine can clean files in bulk |
 | `start.command` | One‑click installer and launcher for macOS |
 | `test_enhance.py` | Self‑check for channel picking, tone matching, formats, the scoring models, the music detector and the declicker: `.venv/bin/python test_enhance.py` |
 | `install-android.sh` | Installer for Android (Termux); adds the `vc` command |

@@ -19,3 +19,4 @@ resampy
 celluloid
 ptflops
 tabulate
+mcp>=2  # mcp_server.py: lets AI agents on this machine clean files
