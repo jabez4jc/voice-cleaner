@@ -15,7 +15,7 @@ MUSIC = {"No music": None, "Remove music": "remove", "Keep music": "keep"}
 MODES = {"Standard — fast": "standard", "Studio — rebuilds voice": "studio"}
 MIXED = "Auto — mixed speech & music"
 CHANNELS = {"Auto": "auto", "Mix both": "mix", "Left": "left", "Right": "right"}
-# Auto modes use enhance.DEFAULTS plus these (enhance units). Mixed also turns on Keep music + leveling in the UI.
+# Auto modes use enhance.DEFAULTS plus these (enhance units). Mixed also turns on Keep music, leveling and click removal in the UI.
 AUTO = {"Auto": {}, MIXED: dict(compress=0.2)}  # light compression glues speech, music and songs together
 # Presets override the manual panel's defaults (UI units: %, dB, Hz, LUFS)
 PRESETS = {
@@ -156,15 +156,16 @@ with gr.Blocks(title="Voice Cleaner", analytics_enabled=False) as ui:
 
     base = {k: comp.value for k, comp in c.items()}  # the panel's starting values
 
-    def pick(t):  # panel for presets/Manual; a preset resets every control to base + preset; mixed sets music+leveling
+    def pick(t):  # panel for presets/Manual; a preset resets every control to base + preset; mixed sets music+leveling+declick
         p = {**base, **PRESETS[t]} if t in PRESETS else {}
         mixed = t == MIXED
         return ([gr.update(visible=t not in AUTO),
                  gr.update(value="Keep music") if mixed else gr.update(),
+                 gr.update(value=True) if mixed else gr.update(),
                  gr.update(value=True) if mixed else gr.update()]
                 + [gr.update(value=p[k]) if p else gr.update() for k in c])
 
-    tuning.change(pick, tuning, [panel, music, even, *c.values()])
+    tuning.change(pick, tuning, [panel, music, even, declick, *c.values()])
     mode.change(lambda m: [gr.update(interactive=MODES[m] == "standard")] * 2
                 + [gr.update(interactive=MODES[m] == "studio")] * 3,
                 mode, [c["strength"], c["atten"], c["nfe"], c["lambd"], c["tau"]])
