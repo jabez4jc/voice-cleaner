@@ -112,7 +112,7 @@ In Manual, **Leveling strength** sets how far it goes: 100% evens fully, 50% goe
 | Tuning | What it does |
 |---|---|
 | **Auto** | Recommended settings: noise removal and tone tuned per file by listening and speech‑recognition models, 70 Hz rumble cut, −16 LUFS loudness, −1.5 dB peak ceiling. |
-| **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and click removal during songs, and adds light compression so speech, music and songs sit together. |
+| **Auto — mixed speech & music** | One click for mixed files. It sets Keep music, turns on Even out and click removal during songs, softens harsh upper midrange in songs by 4 dB, and adds light compression so speech, music and songs sit together. |
 | **Podcast** | Warm and clear, moderate compression, −16 LUFS. |
 | **YouTube** | Brighter and more compressed, so it's louder and punchier: −14 LUFS. |
 | **Voiceover** | Warmer and tighter, −18 LUFS with extra headroom for mixing under music or video. |

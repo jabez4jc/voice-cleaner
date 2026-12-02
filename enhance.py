@@ -45,7 +45,7 @@ _model = None
 # presence=None = auto clarity (measured per file). channel: auto|mix|left|right. fmt: output for audio-only files.
 DEFAULTS = dict(strength=1.0, atten_db=None, music_level=1.0, highpass=70, warmth=0, presence=None, deess=0,
                 compress=0, level=0, loudness=-16, gain=0, ceiling=-1.5, nfe=32, lambd=0.9, tau=0.5,
-                channel="auto", fmt="wav", declick=False)
+                channel="auto", fmt="wav", declick=False, soften=0)
 FORMATS = {"wav": ["-c:a", "pcm_s16le"], "flac": ["-c:a", "flac", "-compression_level", "8"],
            "mp3": ["-c:a", "libmp3lame", "-b:a", "192k"], "opus": ["-c:a", "libopus", "-b:a", "96k"]}
 
@@ -105,6 +105,7 @@ def decode(path, channel="auto", notes=None):
 BANDS = np.array([160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000])
 SPEECH = np.array([32.41, 34.48, 34.75, 33.98, 34.59, 34.27, 32.06, 28.30, 25.01, 23.00, 20.15, 17.32, 13.18, 11.55,
                    9.33, 5.31, 2.59, 1.13])
+SOFT = np.interp(np.log(BANDS), np.log([1600, 3500, 8000]), [0, -1, 0])  # dip shape, peak at 3.5 kHz
 TONES = {"gentle": 3.0, "medium": 1.5, "full": 0.0}  # how far (dB) a band may stay off normal speech
 
 
@@ -491,6 +492,8 @@ def process(src, out_dir, progress=None, mode="standard", music=None, notes=None
     if music == "keep":
         y = song * voice + (1 - song) * y  # singing: raw voice stem, not the speech cleaner
         y = y + o["music_level"] * backing * gain
+        if o["soften"]:  # songs only: dip the 2.5-5 kHz range where distortion from an overloaded mic or PA grates
+            y = song * eq(y, o["soften"] * SOFT) + (1 - song) * y
         if o["declick"]:
             y, n = declick(y, orig, song)
             if notes is not None and n:

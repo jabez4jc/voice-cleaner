@@ -11,7 +11,7 @@ from enhance import process
 
 # Same as the app's Auto and "Auto — mixed speech & music" buttons
 PRESETS = {"auto": dict(music=None, level=0),
-           "mixed": dict(music="keep", level=1.0, declick=True, compress=0.2)}
+           "mixed": dict(music="keep", level=1.0, declick=True, compress=0.2, soften=4)}
 
 server = MCPServer("voice-cleaner")
 
@@ -26,7 +26,7 @@ async def clean_files(paths: list[str], preset: Literal["auto", "mixed"] = "auto
     """Clean the speech in audio/video files on this machine, fully offline (~1-2 min per 10 min of media).
     paths: files and/or folders (a folder means every audio/video file directly in it, skipping *_enhanced outputs).
     preset: "auto" for talking only; "mixed" for talking + music + songs (keeps music and singing, cleans the
-    voice, evens levels, removes camera clicks during songs). out_dir defaults to each input file's folder.
+    voice, evens levels, removes camera clicks and softens harshness during songs). out_dir defaults to each input file's folder.
     fmt applies to audio-only inputs; videos keep their container.
     Returns per file the output path and what auto tuning chose, or the error; one bad file doesn't stop the rest."""
     files = []

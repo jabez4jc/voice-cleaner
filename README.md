@@ -101,7 +101,7 @@ claude mcp add voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 It has one tool, `clean_files(paths, preset, out_dir, fmt)`:
 
 - `paths`: files and/or folders, in bulk. A folder means every audio and video file directly in it; earlier `_enhanced` outputs are skipped.
-- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's two Auto buttons, so `mixed` keeps music and singing, evens levels and removes camera clicks during songs.
+- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's two Auto buttons, so `mixed` keeps music and singing, evens levels, removes camera clicks during songs and softens their harsh upper midrange by 4 dB.
 - `out_dir`: where to write; defaults to each file's own folder.
 
 It returns each output path with what auto tuning chose, and keeps going if one file fails. A 10‑minute video takes about 1.5–2 minutes, so the tool reports progress as it goes. If your agent gives up on long calls, raise its tool timeout (Claude Code: `MCP_TOOL_TIMEOUT` in milliseconds).

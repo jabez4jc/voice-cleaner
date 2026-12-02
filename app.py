@@ -16,7 +16,7 @@ MODES = {"Standard — fast": "standard", "Studio — rebuilds voice": "studio"}
 MIXED = "Auto — mixed speech & music"
 CHANNELS = {"Auto": "auto", "Mix both": "mix", "Left": "left", "Right": "right"}
 # Auto modes use enhance.DEFAULTS plus these (enhance units). Mixed also turns on Keep music, leveling and click removal in the UI.
-AUTO = {"Auto": {}, MIXED: dict(compress=0.2)}  # light compression glues speech, music and songs together
+AUTO = {"Auto": {}, MIXED: dict(compress=0.2, soften=4)}  # light compression glues speech, music and songs; soften: 4 dB dip at 3.5 kHz on songs, picked by ear
 # Presets override the manual panel's defaults (UI units: %, dB, Hz, LUFS)
 PRESETS = {
     "Podcast": dict(highpass=70, warmth=1, presence=1.5, deess=20, compress=30, loudness=-16, ceiling=-1),
