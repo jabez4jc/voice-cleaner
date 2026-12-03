@@ -41,7 +41,7 @@ The screen has two parts: **New batch** on the left, where you choose files and 
 
 1. **Add files**, either way or both:
    - **Drop audio or video files** on the box, or tap it to choose them. These are uploaded to the app, and you download the cleaned copies from the queue.
-   - **Or a file or folder on this computer:** type or paste a path, such as `~/Movies/Sunday service`, and press **Add**. A folder adds every audio and video file directly in it; earlier `_enhanced` copies are skipped. The cleaned copy of each file is saved **next to its original** as `name_enhanced`, and the original isn't touched. Nothing is uploaded or copied first, so this is the way to clean a whole folder of long videos.
+   - **Or a file or folder on this computer:** type or paste a path, such as `~/Movies/Sunday service`, and press **Add**. A folder adds every audio and video file directly in it; earlier `_enhanced` copies are skipped. For a folder, the cleaned copies are saved in a new **`Enhanced`** folder inside it; for a single file, the cleaned copy is saved **next to it**. Each is named `name_enhanced`, and the originals aren't touched. Nothing is uploaded or copied first, so this is the way to clean a whole folder of long videos.
 2. **What's in the recordings?** Pick **Talking only** or **Talking + music & songs**.
 3. **Sound:** **Auto** suits most files. Podcast, YouTube and Voiceover are presets; **Custom** uses the sliders under **Advanced**.
 4. Press **Clean**. You can keep adding batches while it works; each keeps the settings it was added with.
@@ -52,7 +52,7 @@ In the **Queue**, each file shows its progress and what it's doing. Click a file
 - The notes say what Voice Cleaner decided for that file, for example "Used the left channel only: it is 9 dB cleaner than the other" or "Lowered noise reduction to 85%: at 100% the speech recognizer found the words getting blurry".
 - Below that is where the cleaned copy was saved (with **Copy path**), or a **Download** link for uploaded files.
 
-**×** removes a waiting or finished file from the list (a file being cleaned can't be stopped midway). **Clear finished** tidies the list. Removing a file never deletes its cleaned copy next to the original; for uploads, download first. Your settings are remembered for next time.
+**×** removes a waiting or finished file from the list (a file being cleaned can't be stopped midway). **Clear finished** tidies the list. Removing a file never deletes its saved cleaned copy; for uploads, download first. Your settings are remembered for next time.
 
 | Your file | What's in the recordings? | Sound | Advanced |
 |---|---|---|---|

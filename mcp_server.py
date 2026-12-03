@@ -19,15 +19,16 @@ async def clean_files(paths: list[str], preset: Literal["auto", "mixed"] = "auto
     """Clean the speech in audio/video files on this machine, fully offline (~1-2 min per 10 min of media).
     paths: files and/or folders (a folder means every audio/video file directly in it, skipping *_enhanced outputs).
     preset: "auto" for talking only; "mixed" for talking + music + songs (keeps music and singing, cleans the
-    voice, evens levels, removes camera clicks and softens harshness during songs). out_dir defaults to each input file's folder.
+    voice, evens levels, removes camera clicks and softens harshness during songs). out_dir defaults to an "Enhanced" folder inside each given folder,
+    or the file's own folder for a file given directly.
     fmt applies to audio-only inputs; videos keep their container.
     Returns per file the output path and what auto tuning chose, or the error; one bad file doesn't stop the rest."""
-    files = []
+    files = []  # (source, default output folder)
     for p in map(lambda s: Path(s).expanduser().resolve(), paths):
-        files += sorted(f for f in p.iterdir() if f.is_file() and media(f)) if p.is_dir() else [p]
+        files += [(f, p / "Enhanced") for f in sorted(p.iterdir()) if f.is_file() and media(f)] if p.is_dir() else [(p, p.parent)]
     mode, music, opts = job_args(dict(content="speech" if preset == "auto" else "mixed", fmt=fmt))
     results, done = [], [0.0]
-    for i, src in enumerate(files):
+    for i, (src, dest) in enumerate(files):
         def progress(frac, desc=""):  # worker thread; overall progress across files, never going back (MCP rule)
             done[0] = max(done[0], i + min(frac, 0.99))
             anyio.from_thread.run(ctx.report_progress, done[0], len(files), f"{src.name}: {desc}")
@@ -37,7 +38,7 @@ async def clean_files(paths: list[str], preset: Literal["auto", "mixed"] = "auto
             if not src.is_file():
                 raise FileNotFoundError(f"No such file: {src}")
             out, clean, _ = await anyio.to_thread.run_sync(lambda: process(
-                src, Path(out_dir).expanduser() if out_dir else src.parent, progress if ctx else None,
+                src, Path(out_dir).expanduser() if out_dir else dest, progress if ctx else None,
                 mode, music, notes, **opts))
             shutil.rmtree(clean.parent, ignore_errors=True)  # before/after previews: only the app's player uses them
             results.append({"input": str(src), "output": str(out), "notes": notes})

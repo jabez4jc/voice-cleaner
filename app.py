@@ -85,7 +85,7 @@ def worker():
             try:
                 mode, music, opts = job["args"]
                 prev = Path(tempfile.mkdtemp(dir=OUT))  # previews for the before/after player, deleted on clear
-                out_dir = Path(job["src"]).parent if not job["upload"] else prev
+                out_dir = prev if job["upload"] else Path(job["src"]).parent / ("Enhanced" if job["folder"] else "")
                 out, clean, orig = process(job["src"], out_dir, progress, mode, music, job["notes"], **opts)
                 tmp = clean.parent  # process() leaves its previews in a temp folder of its own: keep them with the job
                 clean, orig = shutil.move(clean, prev / clean.name), shutil.move(orig, prev / orig.name)
@@ -95,8 +95,8 @@ def worker():
                 job.update(status="failed", stage="", error=str(e))
 
 
-def add_job(src, settings, upload=False):
-    j = dict(id=uuid.uuid4().hex[:10], name=Path(src).name, src=str(src), upload=upload, status="queued",
+def add_job(src, settings, upload=False, folder=False):  # folder: added as part of a folder -> save in its "Enhanced" subfolder
+    j = dict(id=uuid.uuid4().hex[:10], name=Path(src).name, src=str(src), upload=upload, folder=folder, status="queued",
              progress=0, stage="", notes=[], output=None, error=None, args=job_args(settings), preset=settings)
     JOBS[j["id"]] = j
     return j
@@ -107,7 +107,7 @@ def media(p):
 
 
 def public(j):
-    return {k: v for k, v in j.items() if k not in ("args", "clean", "orig", "src")} | {
+    return {k: v for k, v in j.items() if k not in ("args", "clean", "orig", "src", "folder")} | {
         "folder": None if j["upload"] else str(Path(j["src"]).parent), "preview": bool(j.get("clean"))}
 
 
@@ -145,7 +145,7 @@ def build():
         if not ipaddress.ip_address(req.client.host).is_loopback:
             raise HTTPException(403, "Folder paths only work on the computer running Voice Cleaner")
 
-    web.get("/")(lambda: FileResponse(ROOT / "assets" / "index.html"))
+    web.get("/")(lambda: FileResponse(ROOT / "assets" / "index.html", headers={"Cache-Control": "no-cache"}))
     for f in ("app.js", "style.css", "icon.png"):
         web.get(f"/{f}")(lambda f=f: FileResponse(ROOT / "assets" / f, headers={"Cache-Control": "no-cache"}))
     web.get("/manifest.json")(lambda: JSONResponse(MANIFEST, media_type="application/manifest+json"))
@@ -162,17 +162,17 @@ def build():
         local_only(req)
         p = Path((await req.json())["path"].strip().strip("'\"")).expanduser()
         if p.is_file():
-            return {"files": [str(p)]}
+            return {"files": [str(p)], "folder": False}
         if not p.is_dir():
             raise HTTPException(404, f"Not found: {p}")
-        return {"files": [str(f) for f in sorted(p.iterdir()) if f.is_file() and media(f)]}
+        return {"files": [str(f) for f in sorted(p.iterdir()) if f.is_file() and media(f)], "folder": True}
 
     @web.post("/api/jobs")
     async def queue(req: Request):
         b = await req.json()
         if b.get("paths"):
             local_only(req)
-        jobs = [add_job(Path(p), b["settings"]) for p in b.get("paths", [])]
+        jobs = [add_job(Path(p["path"]), b["settings"], folder=bool(p.get("folder"))) for p in b.get("paths", [])]
         jobs += [add_job(Path(p), b["settings"], upload=True) for p in b.get("uploads", [])
                  if Path(p).resolve().is_relative_to(OUT)]
         WAKE.set()

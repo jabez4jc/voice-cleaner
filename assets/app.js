@@ -104,11 +104,11 @@ $("#path-form").onsubmit = async e => {
   const path = $("#path").value.trim(), hint = $("#path-hint");
   if (!path) return;
   try {
-    const { files } = await api("/api/scan", { method: "POST", body: JSON.stringify({ path }) });
+    const { files, folder } = await api("/api/scan", { method: "POST", body: JSON.stringify({ path }) });
     if (!files.length) throw new Error("No audio or video files in that folder");
-    addPending(files.map(path => ({ path })));
+    addPending(files.map(path => ({ path, folder })));
     $("#path").value = ""; hint.classList.remove("bad");
-    hint.textContent = `Added ${files.length} file${files.length > 1 ? "s" : ""}. Cleaned copies are saved next to the originals.`;
+    hint.textContent = `Added ${files.length} file${files.length > 1 ? "s" : ""}. ${folder ? "Cleaned copies go in its Enhanced folder." : "The cleaned copy is saved next to it."}`;
   } catch (err) { hint.textContent = err.message; hint.classList.add("bad"); }
 };
 
@@ -125,7 +125,7 @@ $("#go").onclick = async () => {
     }
     const settings = { ...S, manual: S.tuning === "custom" ? S.manual : null };
     const added = await api("/api/jobs", { method: "POST", body: JSON.stringify(
-      { settings, paths: batch.filter(p => p.path).map(p => p.path), uploads }) });
+      { settings, paths: batch.filter(p => p.path).map(({ path, folder }) => ({ path, folder })), uploads }) });
     if (!added.length) throw new Error("Nothing was added. Try adding the files again.");
     pending = []; drawPending();
     selected ??= added[0]?.id;
