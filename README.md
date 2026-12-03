@@ -84,29 +84,97 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Processing uses an NVIDIA GPU (CUDA) or Apple GPU (MPS) when one is available, and the CPU otherwise.
 
+The app listens on http://127.0.0.1:7860 and opens your browser. Environment variables change that: `VC_PORT` for another port, `VC_HOST=0.0.0.0` to reach it from other devices on your network (uploads only; typed folder paths are refused from other devices), and `VC_NO_BROWSER=1` to skip opening the browser.
+
 ## Command line
 
 ```bash
 .venv/bin/python enhance.py input.mp4 [output_dir] [standard|studio] [wav|flac|mp3|opus]
 ```
 
-The output is written as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out in the chosen format (WAV by default).
+The output is written to `output_dir` (default: the current folder) as `<name>_enhanced.<ext>`. Video keeps its picture and gets AAC audio (Opus for `.webm`). Audio files come out in the chosen format (WAV by default).
 
 ## For AI agents (MCP)
 
-`mcp_server.py` lets an AI agent on this machine clean files by path, fully offline. Add it to Claude Code (or any MCP client) from the project folder:
+`mcp_server.py` is an [MCP](https://modelcontextprotocol.io) server, so an AI agent on this machine (Claude Code, Codex, Claude Desktop, Cursor and others) can clean files by path, one or hundreds at a time, fully offline. It runs the same pipeline and settings as the app, and the app doesn't need to be open.
+
+### Set it up
+
+1. Install Voice Cleaner first (see Quick start above), so that the `.venv` folder exists.
+2. Open a terminal **in the `voice-cleaner` folder** (the commands below use `$PWD` for its path):
+   ```bash
+   cd voice-cleaner
+   ```
+3. Add the server to your agent.
+
+**Claude Code** (`-s user` makes it available in every project, not only this folder):
 
 ```bash
-claude mcp add voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
+claude mcp add -s user voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 ```
+```bash
+claude mcp get voice-cleaner
+```
+
+The second command should say **Connected**.
+
+**Codex:**
+
+```bash
+codex mcp add voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
+```
+
+**Claude Desktop, Cursor and other clients:** add this to the client's MCP config file (for Claude Desktop, `claude_desktop_config.json`), with both paths replaced by the full path of your `voice-cleaner` folder:
+
+```json
+{
+  "mcpServers": {
+    "voice-cleaner": {
+      "command": "/full/path/to/voice-cleaner/.venv/bin/python",
+      "args": ["/full/path/to/voice-cleaner/mcp_server.py"]
+    }
+  }
+}
+```
+
+If you move the `voice-cleaner` folder, remove the server and add it again from the new place (`claude mcp remove -s user voice-cleaner`, then the add command).
+
+### Use it
+
+Ask your agent in plain words. For example:
+
+- "Clean the speech in ~/Movies/Sunday service with Voice Cleaner, mixed preset."
+- "Use voice-cleaner on ~/Desktop/interview.m4a and save it as FLAC."
+- "Clean every recording in ~/Podcasts/raw and tell me what auto tuning chose for each."
+
+### The tool
 
 It has one tool, `clean_files(paths, preset, out_dir, fmt)`:
 
-- `paths`: files and/or folders, in bulk. A folder means every audio and video file directly in it, saved to an `Enhanced` folder inside it; earlier `_enhanced` outputs are skipped.
-- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's Auto sound for "Talking only" and "Talking + music & songs", so `mixed` keeps music and singing, evens levels, removes camera clicks during songs and softens their harsh upper midrange by 4 dB.
-- `out_dir`: where to write; defaults to the `Enhanced` folder for folder inputs, or the file's own folder.
+- `paths`: files and/or folders, in bulk. A folder means every audio and video file directly in it (not subfolders); earlier `_enhanced` outputs are skipped.
+- `preset`: `auto` (talking only, the default) or `mixed` (talking + music + songs). These match the app's Auto sound for "Talking only" and "Talking + music & songs", so `mixed` keeps music and singing, evens levels, removes camera clicks during songs and softens their harsh upper midrange by 4 dB.
+- `out_dir`: where to write. By default a folder's files are saved in an `Enhanced` folder inside it, and a file given on its own is saved next to it, as `name_enhanced`. Originals are never changed.
+- `fmt`: `wav` (default), `flac`, `mp3` or `opus`, for audio files. Videos stay videos with the cleaned sound.
 
-It returns each output path with what auto tuning chose, and keeps going if one file fails. A 10‑minute video takes about 1.5–2 minutes, so the tool reports progress as it goes. If your agent gives up on long calls, raise its tool timeout (Claude Code: `MCP_TOOL_TIMEOUT` in milliseconds).
+It returns each output path with what auto tuning chose, or the error for that file; one bad file doesn't stop the rest. Files are cleaned one after another.
+
+### Long batches and timeouts
+
+A 10‑minute video takes about 1.5–2 minutes, and a whole folder can take an hour or more. The tool reports progress as it goes, but some agents still give up on long calls:
+
+- **Claude Code:** raise `MCP_TOOL_TIMEOUT` (milliseconds), for example `MCP_TOOL_TIMEOUT=7200000 claude` for two hours.
+- **Codex:** set `tool_timeout_sec` under `[mcp_servers.voice-cleaner]` in `~/.codex/config.toml`.
+- **Any agent:** ask it to send a few files per call instead of the whole folder.
+
+### If it doesn't connect
+
+- Run `claude mcp get voice-cleaner`. If the command or path it shows is wrong (for example it points at your home folder), the add command was run from the wrong folder: remove it and add it again from inside `voice-cleaner`.
+- Make sure the install finished: `.venv/bin/python test_enhance.py` should print "all checks passed".
+- The server is pinned to `mcp` 2.3 and serves the classic MCP handshake only. Recent Claude Code versions first probe a newer protocol and then fall back to the handshake, which mcp 2.3's default mode refuses.
+
+### Without MCP
+
+An agent or script can also call the [command line](#command-line) directly. It runs the Standard or Studio engine on speech without the music handling, so for recordings with music or songs use the MCP server or the app.
 
 ## How it works
 

@@ -22,4 +22,4 @@ resampy
 celluloid
 ptflops
 tabulate
-mcp>=2  # mcp_server.py: lets AI agents on this machine clean files
+mcp==2.3.*  # pinned: uses its classic-handshake loop; mcp_server.py: lets AI agents on this machine clean files

@@ -47,5 +47,15 @@ async def clean_files(paths: list[str], preset: Literal["auto", "mixed"] = "auto
     return {"files": results}
 
 
+async def main():
+    """server.run(), minus the 2026 protocol: Claude Code 2.1 probes it first, then falls back to the classic
+    handshake, which mcp 2.3 refuses once a probe has picked the new protocol. Classic-only answers both."""
+    from mcp.server.runner import serve_loop
+    from mcp.server.stdio import stdio_server
+    low = server._lowlevel_server
+    async with stdio_server() as (read, write), low.lifespan(low) as state:
+        await serve_loop(low, read, write, lifespan_state=state, init_options=low.create_initialization_options())
+
+
 if __name__ == "__main__":
-    server.run()
+    anyio.run(main)
