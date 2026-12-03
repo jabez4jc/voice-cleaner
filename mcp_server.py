@@ -1,23 +1,16 @@
 """MCP server: lets an AI agent on this machine clean audio/video files by path.
 Add to Claude Code:  claude mcp add voice-cleaner -- /path/to/voice-cleaner/.venv/bin/python /path/to/voice-cleaner/mcp_server.py"""
-import mimetypes
+import shutil
 from pathlib import Path
 from typing import Literal
 
 import anyio
 from mcp.server.mcpserver import Context, MCPServer
 
+from app import job_args, media  # same settings as the app's "Talking only" / "Talking + music & songs" with Auto
 from enhance import process
 
-# Same as the app's Auto and "Auto — mixed speech & music" buttons
-PRESETS = {"auto": dict(music=None, level=0),
-           "mixed": dict(music="keep", level=1.0, declick=True, compress=0.2, soften=4)}
-
 server = MCPServer("voice-cleaner")
-
-
-def media(p):
-    return (mimetypes.guess_type(p)[0] or "").split("/")[0] in ("audio", "video") and "_enhanced" not in p.stem
 
 
 @server.tool()
@@ -32,19 +25,21 @@ async def clean_files(paths: list[str], preset: Literal["auto", "mixed"] = "auto
     files = []
     for p in map(lambda s: Path(s).expanduser().resolve(), paths):
         files += sorted(f for f in p.iterdir() if f.is_file() and media(f)) if p.is_dir() else [p]
+    mode, music, opts = job_args(dict(content="speech" if preset == "auto" else "mixed", fmt=fmt))
     results, done = [], [0.0]
     for i, src in enumerate(files):
         def progress(frac, desc=""):  # worker thread; overall progress across files, never going back (MCP rule)
             done[0] = max(done[0], i + min(frac, 0.99))
             anyio.from_thread.run(ctx.report_progress, done[0], len(files), f"{src.name}: {desc}")
 
-        p, notes = dict(PRESETS[preset]), []
+        notes = []
         try:
             if not src.is_file():
                 raise FileNotFoundError(f"No such file: {src}")
-            out = await anyio.to_thread.run_sync(lambda: process(
+            out, clean, _ = await anyio.to_thread.run_sync(lambda: process(
                 src, Path(out_dir).expanduser() if out_dir else src.parent, progress if ctx else None,
-                "standard", p.pop("music"), notes, fmt=fmt, **p)[0])
+                mode, music, notes, **opts))
+            shutil.rmtree(clean.parent, ignore_errors=True)  # before/after previews: only the app's player uses them
             results.append({"input": str(src), "output": str(out), "notes": notes})
         except Exception as e:
             results.append({"input": str(src), "error": str(e)})

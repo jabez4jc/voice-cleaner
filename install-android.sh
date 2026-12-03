@@ -22,7 +22,7 @@ export ANDROID_API_LEVEL="$(getprop ro.build.version.sdk)" PYO3_USE_ABI3_FORWARD
 $PIP install --no-binary deepfilterlib deepfilterlib==0.5.6
 # --no-deps: these pin old numpy/torch or pull training-only packages (deepspeed, librosa->numba) Android can't install.
 $PIP install --no-deps deepfilternet==0.5.6 demucs==4.0.1 resemble-enhance==0.0.1
-$PIP install "gradio>=5" loguru appdirs packaging requests julius einops openunmix dora-search pyyaml tqdm \
+$PIP install fastapi uvicorn python-multipart markdown-it-py loguru appdirs packaging requests julius einops openunmix dora-search pyyaml tqdm \
   omegaconf rich soundfile celluloid ptflops tabulate
 # Whisper word check (tiktoken builds with Rust). numba has no Android build; enhance.py stubs it. Optional: Auto skips it if this fails.
 $PIP install --no-deps openai-whisper && $PIP install tiktoken more-itertools regex || echo "Whisper check unavailable; continuing"

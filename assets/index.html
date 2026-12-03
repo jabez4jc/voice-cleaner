@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voice Cleaner</title>
+<meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><img src="/icon.png" alt=""><div><h1>Voice Cleaner</h1><p>Clear speech from any recording</p></div></div>
+  <span class="private" title="Nothing leaves this computer">On this device · Private</span>
+  <button class="ghost" id="guide-open" aria-haspopup="dialog">Guide</button>
+</header>
+
+<main class="layout">
+  <section class="pane" aria-labelledby="new-h">
+    <h2 id="new-h">New batch</h2>
+
+    <label class="drop" id="drop">
+      <input type="file" id="pick" multiple accept="audio/*,video/*" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+      <b>Drop audio or video files</b>
+      <span>or <u>choose files</u> to upload</span>
+    </label>
+
+    <form class="path" id="path-form">
+      <label for="path">Or a file or folder on this computer</label>
+      <div class="row">
+        <input id="path" placeholder="~/Movies/Sunday service" autocomplete="off" spellcheck="false">
+        <button class="ghost">Add</button>
+      </div>
+      <small class="hint" id="path-hint">Cleaned copies are saved next to the originals as <code>name_enhanced</code>.</small>
+    </form>
+
+    <div class="pending" id="pending" hidden>
+      <div class="pending-head"><span id="pending-count"></span><button class="link" id="pending-clear">Clear</button></div>
+      <ul id="pending-list"></ul>
+    </div>
+
+    <fieldset>
+      <legend>What's in the recordings?</legend>
+      <div class="seg" role="radiogroup" id="content">
+        <button type="button" role="radio" data-v="speech"><b>Talking only</b><small>Talks, podcasts, interviews</small></button>
+        <button type="button" role="radio" data-v="mixed"><b>Talking + music &amp; songs</b><small>Services, events, vlogs</small></button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sound</legend>
+      <div class="chips" role="radiogroup" id="tuning"></div>
+      <p class="explain" id="explain"></p>
+    </fieldset>
+
+    <details class="advanced" id="advanced">
+      <summary>Advanced</summary>
+      <div class="adv-body">
+        <div class="field">
+          <span class="lbl">Engine</span>
+          <div class="seg small" role="radiogroup" id="mode">
+            <button type="button" role="radio" data-v="standard"><b>Standard</b><small>Fast noise removal</small></button>
+            <button type="button" role="radio" data-v="studio"><b>Studio</b><small>Also fixes echo; slow, speech only</small></button>
+          </div>
+        </div>
+        <div class="field" id="music-field">
+          <span class="lbl">Music</span>
+          <div class="seg small" role="radiogroup" id="music">
+            <button type="button" role="radio" data-v="keep"><b>Keep</b><small>Clean only the voice</small></button>
+            <button type="button" role="radio" data-v="remove"><b>Remove</b><small>Voice only</small></button>
+          </div>
+        </div>
+        <label class="toggle"><input type="checkbox" id="even"><span><b>Even out speech and music levels</b><small>Turns quiet talking up and loud songs down</small></span></label>
+        <label class="toggle"><input type="checkbox" id="declick"><span><b>Remove camera and tripod clicks during songs</b><small>Repairs only the few milliseconds around each click</small></span></label>
+        <div class="field"><label class="lbl" for="fmt">Save audio files as</label>
+          <select id="fmt"><option value="wav">WAV (lossless)</option><option value="flac">FLAC (lossless, smaller)</option>
+            <option value="mp3">MP3</option><option value="opus">Opus</option></select>
+          <small class="hint">Videos stay videos with the cleaned sound.</small></div>
+        <p class="hint">Moving a slider switches Sound to <b>Custom</b>, starting from the current choice.</p>
+        <div id="controls"></div>
+      </div>
+    </details>
+
+    <button class="primary" id="go" disabled>Add files to start</button>
+  </section>
+
+  <section class="pane queue" aria-labelledby="queue-h">
+    <div class="queue-head">
+      <h2 id="queue-h">Queue</h2>
+      <span class="count" id="queue-count"></span>
+      <button class="link" id="clear-done" hidden>Clear finished</button>
+    </div>
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 48 24" aria-hidden="true"><path d="M2 12h4l3-8 4 16 4-12 3 6 3-4 3 6 4-10 3 8 3-4 4 4h6"/></svg>
+      <p>Cleaned files show up here.<br>Pick one to compare before and after.</p>
+    </div>
+    <ul class="jobs" id="jobs"></ul>
+
+    <div class="detail" id="detail" hidden>
+      <div class="detail-head"><h3 id="d-name"></h3><span id="d-where"></span></div>
+      <div class="player" id="player">
+        <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14l11-7z"/></svg></button>
+        <div class="scrub">
+          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+          <div class="times"><span id="t-now">0:00</span><span id="t-len">0:00</span></div>
+        </div>
+        <div class="ab" role="radiogroup" aria-label="Listen to">
+          <button type="button" role="radio" data-v="before">Before</button>
+          <button type="button" role="radio" data-v="after">After</button>
+        </div>
+        <audio id="audio" preload="metadata"></audio>
+      </div>
+      <p class="hint">Switch between Before and After while it plays; it stays at the same moment.</p>
+      <ul class="notes" id="d-notes"></ul>
+      <div class="saved" id="d-saved"></div>
+    </div>
+  </section>
+</main>
+
+<dialog class="guide" id="guide">
+  <div class="guide-head"><h2>Guide</h2><button class="ghost" id="guide-close">Close</button></div>
+  <article id="guide-body">Loading…</article>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

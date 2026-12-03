@@ -13,10 +13,12 @@ Nothing is uploaded and nothing is downloaded at run time. **All seven AI models
   - **Remove music:** only the voice is left.
   - **Keep music, clean only the voice:** for files that mix talking, background music and songs. The voice is cleaned, the music is kept at its original level, singing isn't touched, and camera clicks or handling noise that sit between words get muted. A sound‑event model ([EfficientAT](https://github.com/fschmid56/EfficientAT), trained on Google's AudioSet) decides where music is really playing, so the music track opens when the song starts, not seconds before. An optional **Remove camera and tripod clicks during songs** setting finds sharp mechanical clicks under the music and repairs only those few milliseconds.
 - **Even out speech and music levels:** quiet talking is raised and loud songs are lowered. The leveler works section by section, ignores pauses and never pumps the noise floor.
-- **Tuning**
-  - Auto, plus "Auto — mixed speech & music".
+- **Batch queue:** add files by upload, or by typing a file or folder path on this computer (cleaned copies are saved next to the originals, nothing is copied first). Files are cleaned one after another with live progress, and you can keep adding batches while it works.
+- **Before/after on one player:** switch between the original and the cleaned sound while it plays, at the same moment, plus what auto tuning decided for each file.
+- **Sound**
+  - Auto, for "Talking only" or "Talking + music & songs".
   - Presets for Podcast, YouTube and Voiceover.
-  - A full Manual panel: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
+  - Custom sliders under Advanced: noise amount, rumble cut, warmth, clarity, de‑ess, compression, loudness target, output gain and true‑peak ceiling.
 - **Automatic decisions per file**
   - **Stereo channel picking:** when the two sides are different mics, only the cleaner one is used. Polarity‑flipped stereo is caught too.
   - **Self‑tuning by three listening models**, on the speech only:
@@ -26,7 +28,7 @@ Nothing is uploaded and nothing is downloaded at run time. **All seven AI models
 - **Broadcast‑safe output:** an exact LUFS target (−16 by default) and a true‑peak limiter, so nothing clips.
 - **Choice of format:** audio is saved as WAV, FLAC, MP3 or Opus.
 - **Video in, video out:** the picture is copied untouched and only the audio is replaced. Batch processing works for any number of files.
-- **Works on every screen:** a responsive layout for phone, tablet and desktop, in light and dark mode. The built‑in guide is one tap away under **?**.
+- **Works on every screen:** a responsive layout for phone, tablet and desktop, in light and dark mode. The built‑in guide is one tap away under **Guide**.
 - **Installable app:** Chrome on Android installs it as a WebAPK with its own icon, and desktop Chrome and Edge install it as a PWA. The service worker shows a friendly "start the server" screen if the app is opened while the server is off.
 
 ## Quick start (macOS)
@@ -101,7 +103,7 @@ claude mcp add voice-cleaner -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 It has one tool, `clean_files(paths, preset, out_dir, fmt)`:
 
 - `paths`: files and/or folders, in bulk. A folder means every audio and video file directly in it; earlier `_enhanced` outputs are skipped.
-- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's two Auto buttons, so `mixed` keeps music and singing, evens levels, removes camera clicks during songs and softens their harsh upper midrange by 4 dB.
+- `preset`: `auto` (talking only) or `mixed` (talking + music + songs). These match the app's Auto sound for "Talking only" and "Talking + music & songs", so `mixed` keeps music and singing, evens levels, removes camera clicks during songs and softens their harsh upper midrange by 4 dB.
 - `out_dir`: where to write; defaults to each file's own folder.
 
 It returns each output path with what auto tuning chose, and keeps going if one file fails. A 10‑minute video takes about 1.5–2 minutes, so the tool reports progress as it goes. If your agent gives up on long calls, raise its tool timeout (Claude Code: `MCP_TOOL_TIMEOUT` in milliseconds).
@@ -125,13 +127,13 @@ decode (ffmpeg, 48 kHz; stereo → cleaner channel or mix)
 
 | Path | What it is |
 |---|---|
-| `app.py` | The browser UI (Gradio) |
+| `app.py` | Web server: job queue and API (FastAPI) |
 | `enhance.py` | The processing pipeline, also usable from the command line |
 | `mcp_server.py` | MCP server so AI agents on this machine can clean files in bulk |
 | `start.command` | One‑click installer and launcher for macOS |
 | `test_enhance.py` | Self‑check for channel picking, tone matching, formats, the scoring models, the music detector and the declicker: `.venv/bin/python test_enhance.py` |
 | `install-android.sh` | Installer for Android (Termux); adds the `vc` command |
-| `assets/` | App icon and stylesheet |
+| `assets/` | The app's page (`index.html`, `app.js`, `style.css`) and icon |
 | `models/DeepFilterNet3/` | Standard‑mode noise removal model (8 MB) |
 | `models/demucs/` | Voice/music separation model, htdemucs (80 MB) |
 | `models/resemble-enhance/` | Studio‑mode enhancer model (680 MB) |
