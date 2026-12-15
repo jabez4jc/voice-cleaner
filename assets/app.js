@@ -101,9 +101,10 @@ drop.addEventListener("drop", e => {
 });
 $("#path-form").onsubmit = async e => {
   e.preventDefault();
-  const path = $("#path").value.trim(), hint = $("#path-hint");
-  if (!path) return;
+  let path = $("#path").value.trim(); const hint = $("#path-hint");
   try {
+    if (!path) path = (await api("/api/pick", { method: "POST" })).path;  // empty field: the Mac's folder dialog
+    if (!path) return;
     const { files, folder } = await api("/api/scan", { method: "POST", body: JSON.stringify({ path }) });
     if (!files.length) throw new Error("No audio or video files in that folder");
     addPending(files.map(path => ({ path, folder })));

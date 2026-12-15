@@ -41,7 +41,7 @@ The screen has two parts: **New batch** on the left, where you choose files and 
 
 1. **Add files**, either way or both:
    - **Drop audio or video files** on the box, or tap it to choose them. These are uploaded to the app, and you download the cleaned copies from the queue.
-   - **Or a file or folder on this computer:** type or paste a path, such as `~/Movies/Sunday service`, and press **Add**. A folder adds every audio and video file directly in it; earlier `_enhanced` copies are skipped. For a folder, the cleaned copies are saved in a new **`Enhanced`** folder inside it; for a single file, the cleaned copy is saved **next to it**. Each is named `name_enhanced`, and the originals aren't touched. Nothing is uploaded or copied first, so this is the way to clean a whole folder of long videos.
+   - **Or a file or folder on this computer:** press **Add** with the box empty to pick a folder in the Mac's folder window, or type or paste a path, such as `~/Movies/Sunday service`, and press **Add**. A folder adds every audio and video file directly in it; earlier `_enhanced` copies are skipped. For a folder, the cleaned copies are saved in a new **`Enhanced`** folder inside it; for a single file, the cleaned copy is saved **next to it**. Each is named `name_enhanced`, and the originals aren't touched. Nothing is uploaded or copied first, so this is the way to clean a whole folder of long videos.
 2. **What's in the recordings?** Pick **Talking only** or **Talking + music & songs**.
 3. **Sound:** **Auto** suits most files. Podcast, YouTube and Voiceover are presets; **Custom** uses the sliders under **Advanced**.
 4. Press **Clean**. You can keep adding batches while it works; each keeps the settings it was added with.

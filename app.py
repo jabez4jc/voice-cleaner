@@ -4,6 +4,8 @@ import ipaddress
 import mimetypes
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -155,6 +157,16 @@ def build():
                                               home=str(Path.home())))
     web.get("/api/guide")(lambda: HTMLResponse(guide_html()))
     web.get("/api/jobs")(lambda: [public(j) for j in JOBS.values()])
+
+    @web.post("/api/pick")
+    def pick(req: Request):
+        """Open the Mac's folder dialog on this computer; the browser can't see real paths."""
+        local_only(req)
+        if sys.platform != "darwin":
+            raise HTTPException(501, "Type the folder's path, then click Add")
+        r = subprocess.run(["osascript", "-e", 'POSIX path of (choose folder with prompt "Pick a folder to clean")'],
+                           capture_output=True, text=True)
+        return {"path": r.stdout.strip() or None}  # None: cancelled
 
     @web.post("/api/scan")
     async def scan(req: Request):
