@@ -50,6 +50,16 @@ Nothing is uploaded and nothing is downloaded at run time. **All seven AI models
 
 If macOS blocks `start.command`, right‑click it and choose **Open** once.
 
+**Starting it again later:** double‑click `start.command` again. A Terminal window opens and the app appears in your browser. Keep that window open while you use the app; close it to quit.
+
+To start it from Terminal instead (after the first run has installed everything):
+
+```bash
+cd voice-cleaner && .venv/bin/python app.py
+```
+
+Press **Ctrl+C** to stop it. Put `VC_PORT=8000` before the command to use another port, or `VC_NO_BROWSER=1` to stop the browser from opening on its own.
+
 ## Quick start (Android)
 
 Voice Cleaner runs on the phone itself, inside [Termux](https://f-droid.org/packages/com.termux/). Install Termux from F‑Droid or GitHub; the Play Store version is outdated. Then, in Termux:
